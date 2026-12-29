@@ -48,6 +48,10 @@
 }
 /* A phone shows one thing at a time. A foldable, or a tablet held upright, has room for the tree and somebody under it. */
 @custom-variant phone (@media (max-width: 800px));
+/* A real phone, upright or on its side, and not a narrow window on a computer. The website has the same rule. */
+@custom-variant handheld {
+  @media (pointer: coarse) and (max-width: 44rem), (pointer: coarse) and (max-height: 30rem) { @slot; }
+}
 @custom-variant fold (@media (min-width: 520px) and (max-width: 800px) and (min-height: 560px));
 @custom-variant wide (@media (min-width: 801px));
 

@@ -29,6 +29,7 @@ import { Download } from './download';
 import { Section, SignedIn } from './section';
 import { Code } from './steps';
 import { DoorPage, GoogleButton, homePage, OtherLanguages } from './door';
+import { ForComputer } from './for-computer';
 import { App, type Extras } from './app';
 import { answered, api, app, type FamilyLink, type Heard, heard, type Host, kept, load, see, start } from './state';
 
@@ -315,6 +316,7 @@ function Door({ why }: { why?: string }) {
       <p>{T('Bring the family tree you already have, or connect Claude, ChatGPT or another AI and start from what you remember. It\'s free.', 'Traé el árbol que ya tenés, o conectá Claude, ChatGPT u otra IA y empezá por lo que recordás. Es gratis.', 'Загрузите готовое древо или подключите Claude, ChatGPT или другой ИИ и начните с того, что помните. Это бесплатно.')}</p>
       {why && <p role="alert" className="mt-3 bg-wash px-3.5 py-3">{WHY(why)}</p>}
       <GoogleButton />
+      <ForComputer />
       <p className="mb-4"><a className="underline underline-offset-[0.2em] hover:text-stamp" href={PAGES[lang]}>{T('Or look at a tree without an account', 'O mirá un árbol sin crear una cuenta', 'Или посмотрите древо без регистрации')}</a></p>
       <Small>{T('We only get your email address from Google. We store your tree so you can open it anywhere, and so the agent you connect can work on it. ', 'De Google recibimos solo tu email. Guardamos tu árbol para que lo abras en cualquier lado, y para que trabaje en él el agente que conectes. ', 'От Google мы получаем только ваш адрес почты. Древо хранится у нас, чтобы вы могли открыть его где угодно, а подключённый вами агент мог с ним работать. ')}<a className="underline underline-offset-[0.2em]" href={lang === 'es' ? '/es/privacidad/' : '/privacy/'}>{T('What we keep', 'Qué guardamos', 'Что мы храним (на английском)')}</a>.<br /><OtherLanguages />{REPO && <>{T(' Rather keep it at home? ', ' ¿Preferís tenerlo en casa? ', ' Хотите хранить всё у себя? ')}<a className="underline underline-offset-[0.2em]" href={REPO}>{T('Run it on your computer', 'Usalo en tu computadora', 'Запустите на своём компьютере')}</a>{T(', for free.', ', gratis.', ', это бесплатно.')}</>}</Small>
     </DoorPage>

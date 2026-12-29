@@ -24,6 +24,9 @@ test('one email with the link, in their language, and nothing they wrote', async
     assert.doesNotMatch(JSON.stringify(sent[i]), /BUY|undefined/);
   }
   assert.ok(!sent[1].text.includes('@'));
+  // The app also speaks Russian, and its door asks for this too.
+  assert.deepEqual(await ask({ email: 'vera@example.com', lang: 'ru' }), OK);
+  assert.match(sent[2].subject, /древо/);
 });
 
 test('the answer is the same with an account, without one, and when it went there already', async (t) => {
