@@ -104,6 +104,14 @@ pnpm test && pnpm typecheck && pnpm lint
 
 The other pages of bisnonno.com, such as its guides and its privacy page, are a separate website that isn't open source. Links to them from here go there.
 
+## Good places to start
+
+- **[A family tree file that comes in wrong](https://github.com/nachoiacovino/bisnonno/issues/1).** Every program writes them a little differently. You can help without writing code, but don't post your real file: it has living people in it.
+- **[Another language](https://github.com/nachoiacovino/bisnonno/issues/2).** It speaks English, Spanish and Russian. Say which one you'd like before you start.
+- **[Claude and other models](https://github.com/nachoiacovino/bisnonno/issues/3).** The app on your computer only works with OpenAI for now.
+
+Do you know the archives of a country well? The guides about countries are by Stas Kulesh, so [send it there](https://github.com/sliday/genealogy-research) and more people get it. We bring them here from time to time.
+
 Pull requests are welcome. This is a copy of the code we work on, so we don't press merge: we add your change to ours with your name on it, and it comes back here with the next update. After a change in `guides/`, we make `lib/guides.json`, the file the app reads.
 
 ## License
