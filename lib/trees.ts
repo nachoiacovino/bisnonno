@@ -1,0 +1,147 @@
+/**
+ * Shared trees. Everything arrives encrypted: the key is in the part of the link that browsers never send.
+ * Two secrets are checked here, and only their hashes are kept:
+ *   gate   comes from the key, so only somebody with the whole link can open the tree or comment
+ *   owner  only in the owner's link: replace the tree, remove comments, delete everything
+ */
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+
+export interface Store {
+  get(path: string): Promise<{ text: string; tag: string } | null>;
+  /** tag: only write if nobody changed it since. Throws Conflict. */
+  put(path: string, text: string, tag?: string): Promise<void>;
+  del(paths: string[]): Promise<void>;
+}
+export class Conflict extends Error {}
+export class No extends Error {
+  status: number;
+  constructor(status: number, message: string) { super(message); this.status = status; }
+}
+
+/** own: it came with the owner's key. */
+interface Note { id: string; at: string; data: string; by: string; own?: true }
+/** loose: parts of a big tree that arrived and aren't in use yet. */
+interface Meta { gate: string; owner: string; made: string; changed: string; notes: Note[]; pics?: string[]; loose?: string[] }
+
+/** A message can't be bigger than this, so a bigger tree comes in parts: the first one in the database, and the others next to the photos. Five parts are about 250,000 people. */
+export const MAX_TREE = 4_000_000, MAX_PICS = 600, MAX_PARTS = 5;
+const MAX_NOTE = 12_000, MAX_NOTES = 1000, MAX_PIC = 900_000;
+const hash = (s: string) => createHash('sha256').update(s).digest('hex');
+const same = (secret: unknown, hashed: string) => typeof secret === 'string' && timingSafeEqual(Buffer.from(hash(secret)), Buffer.from(hashed));
+const text = (v: unknown, max: number, what: string) => { if (typeof v !== 'string' || !v || v.length > max || !/^[\w-]+$/.test(v)) throw new No(400, `Wrong ${what}`); return v; };
+const token = (v: unknown, what: string) => { const t = text(v, 64, what); if (t.length < 32) throw new No(400, `Wrong ${what}`); return t; };
+
+/** Photos go in pics, which holds bigger things. wrote: somebody who doesn't keep the tree left a comment. owns says whether a secret is the owner's. */
+export function trees(store: Store, pics: Store = store, wrote?: (id: string, owns: (owner: unknown) => boolean) => void) {
+  const picture = (id: string, pic: string) => `trees/${id}/${pic}.txt`;
+  const tree = (id: string) => `trees/${id}.txt`, about = (id: string) => `trees/${id}.json`;
+  async function meta(id: unknown, gate?: unknown) {
+    const key = text(id, 32, 'link'), found = await store.get(about(key));
+    // The same answer for a wrong link and a wrong key.
+    if (!found) throw new No(404, 'There is no tree here');
+    const m: Meta = JSON.parse(found.text);
+    if (gate !== undefined && !same(gate, m.gate)) throw new No(404, 'There is no tree here');
+    return { id: key, m, tag: found.tag };
+  }
+  /** Two people can comment at once: read again and retry. */
+  async function edit(id: unknown, change: (m: Meta) => void) {
+    for (let i = 0; i < 6; i++) {
+      const x = await meta(id);
+      change(x.m);
+      try { return await store.put(about(x.id), JSON.stringify(x.m), x.tag); } catch (e) { if (!(e instanceof Conflict)) throw e; await new Promise((r) => setTimeout(r, 40 + Math.random() * 120 * (i + 1))); }
+    }
+    throw new No(409, 'Busy, try again');
+  }
+  /** The first part says which ones follow, so nobody ever opens half of one tree and half of another. */
+  const parts = async (id: string) => { const t = await store.get(tree(id)); if (!t) return null; const [first, rest] = t.text.split('|'); return { first, rest: rest ? rest.split(',') : [] }; };
+  const owns = (owner: unknown, m: Meta) => { if (!same(owner, m.owner)) throw new No(403, 'Only the person who shared it can do that'); };
+  const open = (n: Note) => ({ id: n.id, at: n.at, data: n.data, ...(n.own && { own: n.own }) });
+
+  return {
+    async create(b: Record<string, unknown>) {
+      const data = text(b.tree, MAX_TREE, 'tree'), id = randomBytes(12).toString('base64url'), now = new Date().toISOString();
+      const m: Meta = { gate: hash(token(b.gate, 'key')), owner: hash(token(b.owner, 'owner')), made: now, changed: now, notes: [] };
+      await store.put(tree(id), data);
+      await store.put(about(id), JSON.stringify(m));
+      return { id };
+    },
+    async open(b: Record<string, unknown>) {
+      const { id, m } = await meta(b.id, b.gate ?? null), t = await parts(id);
+      if (!t) throw new No(404, 'There is no tree here');
+      return { tree: t.first, ...(t.rest.length && { parts: t.rest }), changed: m.changed, notes: m.notes.map(open) };
+    },
+    /** One more part of a big tree, on its way up. It counts once the tree is replaced with it. */
+    async part(b: Record<string, unknown>) {
+      const { id, m } = await meta(b.id, b.gate ?? null);
+      owns(b.owner, m);
+      if ((m.loose?.length ?? 0) >= MAX_PARTS * 3) throw new No(400, 'Too many parts');
+      const part = randomBytes(9).toString('base64url');
+      await pics.put(picture(id, part), text(b.data, MAX_TREE, 'tree'));
+      await edit(id, (x) => { (x.loose ??= []).push(part); });
+      return { part };
+    },
+    async slice(b: Record<string, unknown>) {
+      const { id } = await meta(b.id, b.gate ?? null), t = await parts(id), part = text(b.part, 32, 'part'), found = t?.rest.includes(part) && await pics.get(picture(id, part));
+      if (!found) throw new No(404, 'There is no part here');
+      return { data: found.text };
+    },
+    async notes(b: Record<string, unknown>) { return { notes: (await meta(b.id, b.gate ?? null)).m.notes.map(open) }; },
+    async note(b: Record<string, unknown>) {
+      const { id, m: now } = await meta(b.id, b.gate ?? null);
+      if (b.owner !== undefined) owns(b.owner, now);
+      const n: Note = { ...(b.owner !== undefined && { own: true as const }), id: randomBytes(9).toString('base64url'), at: new Date().toISOString(), data: text(b.data, MAX_NOTE, 'comment'), by: hash(token(b.writer, 'writer')) };
+      await edit(b.id, (m) => { if (m.notes.length >= MAX_NOTES) throw new No(400, 'This tree has too many comments'); m.notes.push(n); });
+      // quiet: they only said who they are in the tree. The words are locked, so the page has to say it.
+      if (!n.own && b.quiet !== true) wrote?.(id, (owner) => same(owner, now.owner));
+      return open(n);
+    },
+    async unnote(b: Record<string, unknown>) {
+      await meta(b.id, b.gate ?? null);
+      await edit(b.id, (m) => {
+        const n = m.notes.find((x) => x.id === b.note);
+        if (!n) return;
+        if (!same(b.writer, n.by)) owns(b.owner, m);
+        m.notes = m.notes.filter((x) => x !== n);
+      });
+      return {};
+    },
+    async replace(b: Record<string, unknown>) {
+      const { id, m } = await meta(b.id, b.gate ?? null);
+      owns(b.owner, m);
+      if (Array.isArray(b.pics) && b.pics.length > MAX_PICS) throw new No(400, 'This tree has too many pictures');
+      const first = text(b.tree, MAX_TREE, 'tree'), rest = Array.isArray(b.parts) ? b.parts.map((p) => text(p, 32, 'part')) : [], was = await parts(id);
+      if (rest.length >= MAX_PARTS || rest.some((p) => !m.loose?.includes(p))) throw new No(400, 'Wrong tree');
+      await store.put(tree(id), rest.length ? `${first}|${rest.join(',')}` : first);
+      const over = [...(was?.rest ?? []), ...(m.loose ?? []).filter((p) => !rest.includes(p))];
+      // Photos nobody uses any more go away with the old version.
+      const used = Array.isArray(b.pics) ? new Set(b.pics) : null, old = used ? (m.pics ?? []).filter((p) => !used.has(p)) : [];
+      await edit(id, (x) => { x.changed = new Date().toISOString(); delete x.loose; if (used) x.pics = (x.pics ?? []).filter((p) => !old.includes(p)); });
+      if (old.length + over.length) await pics.del([...old, ...over].map((p) => picture(id, p)));
+      return {};
+    },
+    async picture(b: Record<string, unknown>) {
+      const { id, m } = await meta(b.id, b.gate ?? null);
+      owns(b.owner, m);
+      const pic = randomBytes(9).toString('base64url'), data = text(b.data, MAX_PIC, 'picture');
+      // While a newer version goes up, the pictures of the old one are still here. They leave when it's replaced.
+      if ((m.pics?.length ?? 0) >= MAX_PICS * 2) throw new No(400, 'This tree has too many pictures');
+      await pics.put(picture(id, pic), data);
+      await edit(id, (x) => { (x.pics ??= []).push(pic); });
+      return { pic };
+    },
+    async look(b: Record<string, unknown>) {
+      const { id, m } = await meta(b.id, b.gate ?? null), pic = text(b.pic, 32, 'picture');
+      const found = m.pics?.includes(pic) && await pics.get(picture(id, pic));
+      if (!found) throw new No(404, 'There is no picture here');
+      return { data: found.text };
+    },
+    async remove(b: Record<string, unknown>) {
+      const { id, m } = await meta(b.id, b.gate ?? null);
+      owns(b.owner, m);
+      const all = [...(m.pics ?? []), ...(m.loose ?? []), ...((await parts(id))?.rest ?? [])];
+      if (all.length) await pics.del(all.map((p) => picture(id, p)));
+      await store.del([tree(id), about(id)]);
+      return {};
+    },
+  };
+}

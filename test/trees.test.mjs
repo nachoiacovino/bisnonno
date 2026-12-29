@@ -1,0 +1,206 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Conflict, MAX_PICS, No, trees } from '../lib/trees.ts';
+import { forFamily, Shared, withoutLiving } from '../lib/vault.js';
+
+/** Storage that behaves like the real one: a write with an old tag is refused. */
+function memory() {
+  const files = new Map(); let n = 0;
+  return { files, get: async (p) => files.get(p) ?? null, put: async (p, text, tag) => { await new Promise((r) => setTimeout(r, 1)); if (tag && files.get(p)?.tag !== tag) throw new Conflict(); files.set(p, { text, tag: String(++n) }); }, del: async (ps) => ps.forEach((p) => files.delete(p)) };
+}
+const setup = () => {
+  const store = memory(), api = trees(store), sent = [];
+  globalThis.fetch = async (_, { body }) => { sent.push(body); const { do: what, ...b } = JSON.parse(body); try { return Response.json(await api[what](b)); } catch (e) { if (!(e instanceof No)) throw e; return Response.json({ message: e.message }, { status: e.status }); } };
+  return { store, sent };
+};
+const W = 'w'.repeat(43), V = 'v'.repeat(43);
+const TREE = { title: 'Prova', data: { people: { p1: { id: 'p1', name: 'Rosa Prova' } } } };
+const status = (n) => (e) => e.status === n;
+
+test('the server never sees a name, a comment or the key', async () => {
+  const { store, sent } = setup(), s = await Shared.create(TREE);
+  await s.note({ name: 'Zia Bea', text: 'Era alta', person: 'I1' }, W);
+  const seen = sent.join('') + [...store.files.values()].map((f) => f.text).join('');
+  for (const x of ['Rosa', 'Prova', 'Bea', 'alta', s.key]) assert.ok(!seen.includes(x), x);
+  assert.ok(![...store.files.values()].some((f) => f.text.includes(s.owner)));
+  const { value, notes } = await Shared.from(new URL(s.link('https://x.example/tree/')).hash).open();
+  assert.deepEqual(value, TREE);
+  assert.deepEqual([notes[0].name, notes[0].text, notes[0].person], ['Zia Bea', 'Era alta', 'I1']);
+});
+
+test('half a link opens nothing', async () => {
+  setup();
+  const s = await Shared.create(TREE), wrong = new Shared({ id: s.id, key: 'A'.repeat(43) });
+  await assert.rejects(wrong.open(), status(404));
+  await assert.rejects(wrong.note({ name: 'x', text: 'y' }, W), status(404));
+  await assert.rejects(new Shared({ id: 'A'.repeat(16), key: s.key }).open(), status(404));
+  for (const h of ['', '#', '#abc', `#${s.id}`, `#${s.id}.short`]) assert.equal(Shared.from(h), null);
+});
+
+test('family can comment, but only the owner changes things', async () => {
+  const { store } = setup(), s = await Shared.create(TREE), aunt = Shared.from(new URL(s.link('https://x.example/')).hash);
+  assert.equal(aunt.owner, undefined);
+  const a = await aunt.note({ name: 'A', text: 'one' }, W), b = await aunt.note({ name: 'B', text: 'two' }, V);
+  await assert.rejects(aunt.unnote(b.id, W), status(403));
+  await aunt.unnote(a.id, W);
+  await assert.rejects(aunt.replace(TREE), status(403));
+  await assert.rejects(aunt.remove(), status(403));
+  await s.unnote(b.id, W);
+  assert.deepEqual(await s.notes(), []);
+  await s.replace({ ...TREE, title: 'New' });
+  assert.equal((await aunt.open()).value.title, 'New');
+  await s.remove();
+  assert.equal(store.files.size, 0);
+  await assert.rejects(aunt.open(), status(404));
+});
+
+test('comments sent at the same moment all arrive', async () => {
+  setup();
+  const s = await Shared.create(TREE);
+  await Promise.all(['a', 'b', 'c', 'd'].map((x) => s.note({ name: x, text: x }, W)));
+  assert.equal((await s.notes()).length, 4);
+});
+
+test('wrong sizes and shapes are refused', async () => {
+  const api = trees(memory()), ok = { tree: 'abc', gate: W, owner: V };
+  for (const b of [{}, { ...ok, tree: 'a b' }, { ...ok, tree: 'x'.repeat(4_000_001) }, { ...ok, gate: 'short' }, { ...ok, owner: { length: 43 } }]) await assert.rejects(api.create(b), status(400));
+  await assert.rejects(api.open({ id: '../x', gate: W }), status(400));
+  const { id } = await api.create(ok);
+  await assert.rejects(api.open({ id }), status(404));
+  await assert.rejects(api.note({ id, gate: W, data: 'x'.repeat(12_001), writer: W }), status(400));
+});
+
+test('people who may be alive go out as a name', () => {
+  const d = { root: 'a', people: { a: { id: 'a', name: 'Me', living: true, birth: { date: '1990' }, notes: 'secret', sources: ['s1'] }, b: { id: 'b', name: 'Nonna', birth: { date: '1900' }, sources: ['s2'] } }, links: [{ child: 'a', parent: 'b', grade: 'probable', why: 'Me 1990', sources: ['s1'] }], sources: { s1: { says: 'Me 1990' }, s2: {} } };
+  const out = JSON.stringify(withoutLiving(d));
+  assert.doesNotMatch(out, /1990|secret/);
+  assert.match(out, /"Me"[^]*"Nonna"[^]*1900/);
+});
+
+test('photos are locked too, and go away when nobody uses them', async () => {
+  const { store, sent } = setup(), s = await Shared.create(TREE), url = 'data:image/png;base64,iVBORw0KGgo=', aunt = Shared.from(new URL(s.link('https://x.example/')).hash);
+  const pic = await s.addPicture(url), other = await s.addPicture(url);
+  assert.ok(!sent.join('').includes('iVBOR'));
+  assert.equal(await aunt.picture(pic), url);
+  await assert.rejects(aunt.addPicture(url), (e) => e.status === 400 || e.status === 403);
+  await assert.rejects(aunt.picture('nothing-here'), status(404));
+  await s.replace({ title: 'x', data: { people: { p1: { id: 'p1', name: 'Rosa', photo: pic } } } });
+  await assert.rejects(new Shared({ id: s.id, key: s.key }).picture(other), status(404));
+  await s.remove();
+  assert.equal(store.files.size, 0);
+});
+
+test('what stays home when a tree is shared', () => {
+  const out = withoutLiving({ version: 1, root: 'p1', next: 4, tasks: [{ title: 'secret task' }], readings: { 'g1.png': {} }, people: { p1: { id: 'p1', name: 'Me', living: true, notes: 'secret note', sources: [] }, p2: { id: 'p2', name: 'Ma', sources: [] } }, sources: {}, links: [{ child: 'p1', parent: 'p2', grade: 'probable', why: 'secret why', sources: [], second: { notes: [{ says: 'secret act' }] } }] });
+  assert.doesNotMatch(JSON.stringify(out), /secret|readings/);
+});
+
+test('pictures of places and papers go out, and nothing else about the living does', () => {
+  const person = (id, more) => ({ id, ref: `I${id}`, name: id, sources: [], ...more });
+  const out = withoutLiving({ root: 'a', sources: {}, links: [], stories: [{ title: 'Long ago' }],
+    people: { a: person('a', { living: true, birth: { date: '1990', at: 'l1' }, life: [{ what: 'RESI', at: 'l1' }] }), b: person('b', { death: { at: 'l2' }, life: [{ what: 'MARR', date: '2001', with: 'Ia' }, { what: 'RESI', at: 'l3' }] }) },
+    places: { l1: { id: 'l1', name: 'where a lives' }, l2: { id: 'l2' }, l3: { id: 'l3' }, l4: { id: 'l4' } },
+    pictures: [{ title: 'of a', people: ['Ia'] }, { title: 'of both', people: ['Ia', 'Ib'] }, { title: 'of b', people: ['Ib'] }, { title: 'of a place', people: [], at: 'l4' }] });
+  assert.deepEqual(out.people.a, { id: 'a', ref: 'Ia', name: 'a', sex: undefined, photo: undefined, living: true, sources: [] });
+  assert.deepEqual(out.people.b.life, [{ what: 'RESI', at: 'l3' }]);
+  assert.deepEqual(Object.keys(out.places), ['l2', 'l3', 'l4']);
+  assert.deepEqual(out.pictures.map((p) => p.title), ['of b', 'of a place']);
+  assert.deepEqual(out.stories, [{ title: 'Long ago' }]);
+});
+
+test('the pictures of the tree stay when it is saved again', async () => {
+  const { store } = setup(), s = await Shared.create(TREE), url = 'data:image/png;base64,iVBORw0KGgo=', file = await s.addPicture(url), gone = await s.addPicture(url);
+  await s.replace({ title: 'x', data: { people: {}, pictures: [{ file, people: [] }] } });
+  assert.equal(await s.picture(file), url);
+  await assert.rejects(s.picture(gone), status(404));
+  assert.equal([...store.files.keys()].filter((k) => k.includes('/')).filter((k) => k.endsWith(`${gone}.txt`)).length, 0);
+});
+
+test('saying who you are in the tree travels locked, and nothing else can pass for it', async () => {
+  // Long, because any two letters turn up in locked text by chance.
+  const WHO = 'I7-somebody', { sent } = setup(), s = await Shared.create(TREE), aunt = Shared.from(new URL(s.link('https://x.example/')).hash);
+  await aunt.note({ name: 'Bea', text: '', person: WHO, is: 'me' }, W);
+  await aunt.note({ name: 'Bea', text: 'hello', person: WHO, is: 'boss' }, W);
+  const { notes } = await s.open();
+  assert.deepEqual(notes.map((n) => [n.person, n.is]), [[WHO, 'me'], [WHO, undefined]]);
+  assert.ok(!sent.join('').includes(WHO));
+});
+
+test('a scan of a paper about somebody alive stays home', () => {
+  const people = { p1: { id: 'p1', ref: 'I1', name: 'Viva', living: true, sources: ['s1'] }, p2: { id: 'p2', ref: 'I2', name: 'Vecchia', living: false, sources: ['s2'] } };
+  const out = withoutLiving({ version: 1, root: 'p1', people, links: [], sources: { s1: { id: 's1' }, s2: { id: 's2' } }, branches: [{ title: 'B', people: ['I2'] }], pictures: [{ paper: 's1', people: [] }, { paper: 's2', people: [] }] });
+  assert.deepEqual(out.pictures.map((p) => p.paper), ['s2']);
+  assert.equal(out.branches.length, 1);
+});
+
+test('a file put in the link by hand keeps its mark, so an account knows to leave it', async () => {
+  setup();
+  const s = await Shared.create(TREE);
+  assert.equal((await s.open()).value.kept, undefined);
+  await s.replace({ ...TREE, kept: true });
+  assert.equal((await s.open()).value.kept, true);
+});
+
+test('a pin on the map needs somebody of the family, or a reason in writing', async () => {
+  const { known, travels } = await import('../lib/map.js');
+  const places = { a: { id: 'a', name: 'Prova' }, b: { id: 'b', name: 'Only in a photo' }, c: { id: 'c', name: 'Explained', notes: 'Why it matters' } };
+  const family = { root: 'p1', links: [], places, people: { p1: { id: 'p1', name: 'Rosa', birth: { date: '1880', at: 'a' }, life: [{ what: 'MARR', at: 'b' }] } }, pictures: [{ at: 'b', people: [] }] };
+  delete family.people.p1.life;
+  assert.deepEqual(known(family, travels(family).here).map((p) => p.id), ['a', 'c']);
+});
+
+test('somebody alive shows where they were born only when the file says so, and never when', () => {
+  const people = { p1: { id: 'p1', name: 'Viva', living: true, birth: { date: '1999-01-02', place: 'Montefinto', at: 'l1', show: true }, sources: [] }, p2: { id: 'p2', name: 'Vivo', living: true, birth: { date: '1990', place: 'Montefinto', at: 'l1' }, sources: [] } };
+  const out = withoutLiving({ version: 1, root: 'p1', people, links: [], sources: {}, places: { l1: { id: 'l1', name: 'Montefinto' } }, said: { en: { 'Algo de Vivo': 'Something about Vivo' } } });
+  assert.deepEqual(out.people.p1.birth, { place: 'Montefinto', at: 'l1', show: true });
+  assert.equal(out.people.p2.birth, undefined);
+  assert.deepEqual(Object.keys(out.places), ['l1']);
+  assert.deepEqual(out.said, { en: {} });
+});
+
+test('a full tree can be replaced by another full one, and the old pictures leave', async () => {
+  const { store } = setup(), api = trees(store), gate = 'g'.repeat(43), owner = 'o'.repeat(43), { id } = await api.create({ tree: 'x', gate, owner }), fill = async (n) => { const out = []; for (let i = 0; i < n; i++) out.push((await api.picture({ id, gate, owner, data: 'p' })).pic); return out; };
+  const old = await fill(MAX_PICS);
+  await api.replace({ id, gate, owner, tree: 'x', pics: old });
+  const now = await fill(MAX_PICS);
+  await api.replace({ id, gate, owner, tree: 'y', pics: now });
+  assert.equal([...store.files.keys()].filter((k) => k.startsWith(`trees/${id}/`)).length, MAX_PICS);
+  await assert.rejects(api.replace({ id, gate, owner, tree: 'y', pics: [...now, 'one'] }), status(400));
+});
+
+test('a scan reaches the family with what it says, so nobody has to read the old language', () => {
+  const people = { p1: { id: 'p1', name: 'Vecchia', living: false, sources: ['s1', 's2'] } }, sources = { s1: { id: 's1', title: 'Act 12', says: 'In plain words: Vecchia was born in 1881.', page: 'g1.jpg' }, s2: { id: 's2', title: 'Act 13', says: 'Act 13', page: 'g2.jpg' } };
+  const { data } = forFamily({ version: 1, root: 'p1', people, links: [], sources, tasks: [] }, { whole: true });
+  assert.deepEqual(data.pictures.map((p) => [p.title, p.text]), [['Act 12', 'In plain words: Vecchia was born in 1881.'], ['Act 13', undefined]]);
+});
+
+test('a very big tree goes up and comes down in parts, and none stay behind', async () => {
+  const { store } = setup(), noise = (n) => Buffer.from(crypto.getRandomValues(new Uint8Array(60_000))).toString('base64').slice(0, n), big = (title) => ({ title, data: { people: { p1: { id: 'p1', name: 'Rosa Prova', notes: Array.from({ length: 90 }, () => noise(80_000)).join('') } }, links: [], sources: {} } });
+  const s = await Shared.create(big('One')), parts = () => [...store.files.keys()].filter((k) => k.endsWith('.txt')).length, link = new URL(s.link('https://x.example/tree/')).hash;
+  assert.equal(parts(), 2);
+  assert.equal((await Shared.from(link).open()).value.title, 'One');
+  await s.replace(big('Two'));
+  assert.deepEqual([parts(), (await Shared.from(link).open()).value.title], [2, 'Two']);
+  // Only the owner sends parts, and only with parts that arrived.
+  await assert.rejects(Shared.from(link).replace(big('Three')), status(403));
+  await s.replace(TREE);
+  assert.deepEqual([parts(), (await Shared.from(link).open()).value], [1, TREE]);
+  await s.replace(big('Four')); await s.remove();
+  assert.equal(store.files.size, 0);
+});
+
+test('a picture that got lost on the way can be asked for again', async () => {
+  let kept, tries = 0;
+  const s = new Shared({ id: 'x'.repeat(16), key: 'k'.repeat(43), owner: 'o', via: async (what, body) => { if (what === 'picture') { kept = body.data; return { pic: 'p' }; } if (!tries++) throw Object.assign(new Error('offline'), { status: 0 }); return { data: kept }; } }), url = 'data:image/png;base64,AAAA';
+  await s.addPicture(url);
+  await assert.rejects(s.picture('p'), /offline/);
+  assert.equal(await s.picture('p'), url);
+  await s.picture('p');
+  assert.equal(tries, 2, 'once it came, it stays');
+});
+
+test('what somebody told their agent about a proof stays in the account', () => {
+  const { data } = forFamily({ version: 1, root: 'a', people: { a: { id: 'a', name: 'Rosa', sources: [] }, b: { id: 'b', name: 'Antonio', sources: [] } }, links: [{ child: 'a', parent: 'b', grade: 'proven', why: 'The act', sources: [], via: { by: 'Tester', said: 'Yes, my aunt showed me' } }], sources: {}, tasks: [] });
+  assert.equal(data.links[0].said, 'proven');
+  assert.doesNotMatch(JSON.stringify(data), /Tester|aunt/);
+});

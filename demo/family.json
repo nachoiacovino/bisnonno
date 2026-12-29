@@ -1,0 +1,564 @@
+{
+  "version": 1,
+  "root": "p1",
+  "next": 35,
+  "people": {
+    "p1": {
+      "id": "p1",
+      "name": "Luna Bianchetti",
+      "sex": "F",
+      "living": true,
+      "sources": []
+    },
+    "p2": {
+      "id": "p2",
+      "name": "Marcos Bianchetti",
+      "sex": "M",
+      "living": true,
+      "sources": []
+    },
+    "p3": {
+      "id": "p3",
+      "name": "Clara Oyarzún",
+      "sex": "F",
+      "living": true,
+      "sources": []
+    },
+    "p4": {
+      "id": "p4",
+      "name": "Ernesto Bianchetti",
+      "sex": "M",
+      "birth": {
+        "date": "1931-05-02",
+        "place": "Puerto Inventado"
+      },
+      "death": {
+        "date": "1998",
+        "place": "Puerto Inventado"
+      },
+      "living": false,
+      "sources": []
+    },
+    "p5": {
+      "id": "p5",
+      "name": "Amalia Ferrante",
+      "sex": "F",
+      "birth": {
+        "date": "1934",
+        "place": "Puerto Inventado"
+      },
+      "death": {
+        "date": "2011-08-19",
+        "place": "Puerto Inventado"
+      },
+      "living": false,
+      "sources": []
+    },
+    "p6": {
+      "id": "p6",
+      "name": "Julio Oyarzún",
+      "sex": "M",
+      "birth": {
+        "date": "1929",
+        "place": "Puerto Inventado"
+      },
+      "death": {
+        "date": "2003",
+        "place": "Puerto Inventado"
+      },
+      "living": false,
+      "sources": []
+    },
+    "p7": {
+      "id": "p7",
+      "name": "Nélida Prado",
+      "sex": "F",
+      "birth": {
+        "date": "1933-11-30",
+        "place": "Puerto Inventado"
+      },
+      "death": {
+        "date": "2015",
+        "place": "Puerto Inventado"
+      },
+      "living": false,
+      "sources": []
+    },
+    "p8": {
+      "id": "p8",
+      "name": "Pasquale Bianchetti",
+      "sex": "M",
+      "birth": {
+        "date": "1896-03-12",
+        "place": "Montefinto"
+      },
+      "death": {
+        "date": "1967",
+        "place": "Puerto Inventado"
+      },
+      "living": false,
+      "notes": "He was called Pascual after the move. Family story: he jumped ship. Nobody has a paper for that.",
+      "sources": []
+    },
+    "p9": {
+      "id": "p9",
+      "name": "Rosa Colavolpe",
+      "sex": "F",
+      "birth": {
+        "date": "1901",
+        "place": "Montefinto"
+      },
+      "death": {
+        "date": "1980-01-07",
+        "place": "Puerto Inventado"
+      },
+      "living": false,
+      "sources": []
+    },
+    "p10": {
+      "id": "p10",
+      "name": "Vincenzo Ferrante",
+      "sex": "M",
+      "birth": {
+        "date": "about 1899",
+        "place": "San Falso"
+      },
+      "death": {
+        "date": "1959",
+        "place": "Puerto Inventado"
+      },
+      "living": false,
+      "sources": []
+    },
+    "p11": {
+      "id": "p11",
+      "name": "Teresa Lombardi",
+      "sex": "F",
+      "birth": {
+        "date": "1905"
+      },
+      "death": {
+        "date": "1990",
+        "place": "Puerto Inventado"
+      },
+      "living": false,
+      "sources": []
+    },
+    "p12": {
+      "id": "p12",
+      "name": "Ramón Oyarzún",
+      "sex": "M",
+      "birth": {
+        "date": "1898"
+      },
+      "living": false,
+      "sources": []
+    },
+    "p13": {
+      "id": "p13",
+      "name": "Antonio Bianchetti",
+      "sex": "M",
+      "birth": {
+        "date": "1866-10-21",
+        "place": "Montefinto"
+      },
+      "death": {
+        "date": "1911-02-03",
+        "place": "Montefinto"
+      },
+      "living": false,
+      "sources": []
+    },
+    "p14": {
+      "id": "p14",
+      "name": "Filomena Serra",
+      "sex": "F",
+      "birth": {
+        "date": "1871",
+        "place": "Montefinto"
+      },
+      "death": {
+        "place": "Montefinto"
+      },
+      "living": false,
+      "sources": []
+    },
+    "p15": {
+      "id": "p15",
+      "name": "Gennaro Colavolpe",
+      "sex": "M",
+      "birth": {
+        "date": "about 1868",
+        "place": "Montefinto"
+      },
+      "living": false,
+      "sources": []
+    },
+    "p16": {
+      "id": "p16",
+      "name": "Maria Ruggiero",
+      "sex": "F",
+      "birth": {
+        "place": "Montefinto"
+      },
+      "living": false,
+      "sources": []
+    },
+    "p17": {
+      "id": "p17",
+      "name": "Pasquale Bianchetti",
+      "sex": "M",
+      "birth": {
+        "date": "1835",
+        "place": "Montefinto"
+      },
+      "death": {
+        "date": "1889",
+        "place": "Montefinto"
+      },
+      "living": false,
+      "sources": []
+    },
+    "p18": {
+      "id": "p18",
+      "name": "Carmela Vitale",
+      "sex": "F",
+      "birth": {
+        "date": "1840",
+        "place": "Montefinto"
+      },
+      "living": false,
+      "sources": []
+    },
+    "p19": {
+      "id": "p19",
+      "name": "Luigi Serra",
+      "sex": "M",
+      "birth": {
+        "date": "about 1845",
+        "place": "Montefinto"
+      },
+      "living": false,
+      "sources": []
+    },
+    "p20": {
+      "id": "p20",
+      "name": "Nicola Bianchetti",
+      "sex": "M",
+      "birth": {
+        "date": "about 1804",
+        "place": "Montefinto"
+      },
+      "living": false,
+      "sources": []
+    },
+    "p21": {
+      "id": "p21",
+      "name": "Angela Greco",
+      "sex": "F",
+      "birth": {
+        "place": "Montefinto"
+      },
+      "living": false,
+      "sources": []
+    },
+    "p22": {
+      "id": "p22",
+      "name": "Nicola Bianchetti",
+      "sex": "M",
+      "birth": {
+        "date": "1799",
+        "place": "San Falso"
+      },
+      "living": false,
+      "sources": []
+    }
+  },
+  "links": [
+    {
+      "child": "p1",
+      "parent": "p2",
+      "grade": "probable",
+      "why": "Luna knows them. No birth certificate yet.",
+      "sources": [
+        "s23"
+      ]
+    },
+    {
+      "child": "p1",
+      "parent": "p3",
+      "grade": "probable",
+      "why": "Luna knows them. No birth certificate yet.",
+      "sources": [
+        "s23"
+      ]
+    },
+    {
+      "child": "p2",
+      "parent": "p4",
+      "grade": "probable",
+      "why": "Luna knows them. No birth certificate yet.",
+      "sources": [
+        "s23"
+      ]
+    },
+    {
+      "child": "p2",
+      "parent": "p5",
+      "grade": "probable",
+      "why": "Luna knows them. No birth certificate yet.",
+      "sources": [
+        "s23"
+      ]
+    },
+    {
+      "child": "p3",
+      "parent": "p6",
+      "grade": "probable",
+      "why": "Luna knows them. No birth certificate yet.",
+      "sources": [
+        "s23"
+      ]
+    },
+    {
+      "child": "p3",
+      "parent": "p7",
+      "grade": "probable",
+      "why": "Luna knows them. No birth certificate yet.",
+      "sources": [
+        "s23"
+      ]
+    },
+    {
+      "child": "p4",
+      "parent": "p8",
+      "grade": "proven",
+      "why": "His birth record names both parents, and his aunt tells the same story.",
+      "sources": [
+        "s25",
+        "s24"
+      ],
+      "checked": "2026-12-28T10:33:19.128Z"
+    },
+    {
+      "child": "p4",
+      "parent": "p9",
+      "grade": "proven",
+      "why": "His birth record names both parents.",
+      "sources": [
+        "s25"
+      ],
+      "checked": "2026-12-28T10:33:19.129Z"
+    },
+    {
+      "child": "p5",
+      "parent": "p10",
+      "grade": "probable",
+      "why": "The couple married eight years before Amalia was born, in the same town. Her own birth record is still missing.",
+      "sources": [
+        "s26"
+      ]
+    },
+    {
+      "child": "p5",
+      "parent": "p11",
+      "grade": "probable",
+      "why": "Same marriage. Her own birth record is still missing.",
+      "sources": [
+        "s26"
+      ]
+    },
+    {
+      "child": "p6",
+      "parent": "p12",
+      "grade": "probable",
+      "why": "A nephew wrote it on the back of a photo.",
+      "sources": [
+        "s27"
+      ]
+    },
+    {
+      "child": "p8",
+      "parent": "p13",
+      "grade": "proven",
+      "why": "His birth record names both, and a note in the margin gives his wife, Rosa. That rules out his cousin with the same name.",
+      "sources": [
+        "s28"
+      ],
+      "checked": "2026-12-28T10:33:19.130Z"
+    },
+    {
+      "child": "p8",
+      "parent": "p14",
+      "grade": "proven",
+      "why": "Same record, same note in the margin.",
+      "sources": [
+        "s28"
+      ],
+      "checked": "2026-12-28T10:33:19.130Z"
+    },
+    {
+      "child": "p9",
+      "parent": "p15",
+      "grade": "proven",
+      "why": "The marriage names both parents, and Aunt Beatriz gave the name Gennaro before we found it.",
+      "sources": [
+        "s29",
+        "s24"
+      ],
+      "checked": "2026-12-28T10:33:19.131Z"
+    },
+    {
+      "child": "p9",
+      "parent": "p16",
+      "grade": "proven",
+      "why": "The marriage names both parents.",
+      "sources": [
+        "s29"
+      ],
+      "checked": "2026-12-28T10:33:19.131Z"
+    },
+    {
+      "child": "p13",
+      "parent": "p17",
+      "grade": "probable",
+      "why": "The names fit and the town is the same. Two boys called Antonio were born that year, so we still have to read the other one.",
+      "sources": [
+        "s30"
+      ]
+    },
+    {
+      "child": "p13",
+      "parent": "p18",
+      "grade": "probable",
+      "why": "Same record, same doubt.",
+      "sources": [
+        "s30"
+      ]
+    },
+    {
+      "child": "p14",
+      "parent": "p19",
+      "grade": "probable",
+      "why": "Her marriage says \"di Luigi\". Nothing about her mother yet.",
+      "sources": [
+        "s31"
+      ]
+    },
+    {
+      "child": "p17",
+      "parent": "p20",
+      "grade": "proven",
+      "why": "The marriage file names both. \"Fu\" means Nicola had died by 1862.",
+      "sources": [
+        "s32"
+      ],
+      "checked": "2026-12-28T10:33:19.132Z"
+    },
+    {
+      "child": "p17",
+      "parent": "p21",
+      "grade": "proven",
+      "why": "The marriage file names both.",
+      "sources": [
+        "s32"
+      ],
+      "checked": "2026-12-28T10:33:19.132Z"
+    },
+    {
+      "child": "p17",
+      "parent": "p22",
+      "grade": "lead",
+      "why": "Another Nicola, from the next town and five years older. The marriage file gives no age for the father, so we can't rule him out yet.",
+      "sources": []
+    }
+  ],
+  "sources": {
+    "s23": {
+      "id": "s23",
+      "kind": "memory",
+      "title": "What Luna remembers",
+      "says": "My father is Marcos and my mother is Clara. Grandpa Ernesto was married to Amalia. On my mother's side, Julio and Nélida.",
+      "told_by": "Luna"
+    },
+    "s24": {
+      "id": "s24",
+      "kind": "memory",
+      "title": "What Aunt Beatriz remembers",
+      "says": "Nonno Pascual and nonna Rosa came from the same town in the mountains. Rosa's father was Gennaro.",
+      "told_by": "Aunt Beatriz"
+    },
+    "s25": {
+      "id": "s25",
+      "kind": "record",
+      "title": "Birth of Ernesto Bianchetti, Puerto Inventado, 1931, act 212",
+      "says": "Ernesto, varón, hijo de Pascual Bianchetti, italiano, y de Rosa Colavolpe, italiana.",
+      "url": "https://archive.example/puerto-inventado/1931/212"
+    },
+    "s26": {
+      "id": "s26",
+      "kind": "record",
+      "title": "Marriage of Vicente Ferrante and Teresa Lombardi, Puerto Inventado, 1926",
+      "says": "Vicente Ferrante, de veintisiete años, y Teresa Lombardi, de veintiuno.",
+      "url": "https://archive.example/puerto-inventado/1926/88"
+    },
+    "s27": {
+      "id": "s27",
+      "kind": "memory",
+      "title": "What Clara remembers",
+      "says": "On the back of the photo it says: papá Ramón with Julio, 1935.",
+      "told_by": "Clara"
+    },
+    "s28": {
+      "id": "s28",
+      "kind": "record",
+      "title": "Birth of Pasquale Bianchetti, Montefinto, 1896, act 31",
+      "says": "Pasquale, figlio di Antonio Bianchetti, di anni ventinove, bracciale, e di Filomena Serra. In the margin: married Rosa Colavolpe, 1922.",
+      "url": "https://archive.example/montefinto/1896/31"
+    },
+    "s29": {
+      "id": "s29",
+      "kind": "record",
+      "title": "Marriage of Pasquale Bianchetti and Rosa Colavolpe, Montefinto, 1922",
+      "says": "Rosa Colavolpe, di anni ventuno, figlia di Gennaro e di Maria Ruggiero.",
+      "url": "https://archive.example/montefinto/1922/9"
+    },
+    "s30": {
+      "id": "s30",
+      "kind": "record",
+      "title": "Birth of Antonio Bianchetti, Montefinto, 1866, act 74",
+      "says": "Antonio, figlio di Pasquale Bianchetti e di Carmela Vitale, contadini.",
+      "url": "https://archive.example/montefinto/1866/74"
+    },
+    "s31": {
+      "id": "s31",
+      "kind": "record",
+      "title": "Marriage of Antonio Bianchetti and Filomena Serra, Montefinto, 1893",
+      "says": "Filomena Serra, di Luigi. The mother's name is under a stain: [?].",
+      "url": "https://archive.example/montefinto/1893/14"
+    },
+    "s32": {
+      "id": "s32",
+      "kind": "record",
+      "title": "Marriage file of Pasquale Bianchetti, Montefinto, 1862",
+      "says": "Pasquale, figlio del fu Nicola e di Angela Greco.",
+      "url": "https://archive.example/montefinto/1862/processetti/9"
+    }
+  },
+  "tasks": [
+    {
+      "id": "t33",
+      "kind": "relative",
+      "title": "Ask Aunt Beatriz about Teresa",
+      "message": "Hola tía! Estoy armando el árbol de la familia. ¿Te acordás de qué pueblo venía la nonna Teresa Lombardi? ¿Cómo se llamaban sus hermanos? ¿Alguien guarda un papel o una foto con algo escrito? Si te es más fácil, mandame un audio.",
+      "translation": "Hi auntie! I'm putting together the family tree. Do you remember which town nonna Teresa Lombardi came from? What were her brothers and sisters called? Does anybody keep a paper or a photo with something written on it? A voice note is fine too."
+    },
+    {
+      "id": "t34",
+      "kind": "open",
+      "title": "Look at the other Antonio of 1866",
+      "details": "Open the births of Montefinto for 1866, act 81. We need to see who his parents were, so we know which Antonio is yours.",
+      "url": "https://archive.example/montefinto/1866/81"
+    }
+  ]
+}
