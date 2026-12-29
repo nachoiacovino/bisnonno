@@ -12,6 +12,7 @@ import { outside as makeOutside } from './mcp.js';
 import { online as makeOnline } from './online.js';
 import { page } from './page.js';
 import { r2 } from './r2.js';
+import { start } from './start.js';
 import { usage } from './usage.js';
 
 const env = process.env;
@@ -43,7 +44,7 @@ const pictures: Store = {
   del: blobs.del,
 };
 
-let made: ReturnType<typeof makeOnline>, guard: ReturnType<typeof makeDoor>, door: ReturnType<typeof makeOutside>, counts: ReturnType<typeof usage>, post: ReturnType<typeof mail>;
+let made: ReturnType<typeof makeOnline>, guard: ReturnType<typeof makeDoor>, door: ReturnType<typeof makeOutside>, counts: ReturnType<typeof usage>, post: ReturnType<typeof mail>, begin: ReturnType<typeof start>;
 /** scripts/try.mjs puts stand-ins here, so the real app runs on this computer without touching anything real. */
 interface Tries { secret: string; db: typeof db; blobs: typeof blobs; shared: Store; pictures: Store; google: ReturnType<typeof google>; post: ReturnType<typeof resend> }
 const tries = () => (globalThis as { bisnonnoTries?: Tries }).bisnonnoTries;
@@ -55,7 +56,9 @@ export function app() {
   guard = makeDoor({ db: real.db, secret });
   const grant = makeGrant({ db: real.db, door: guard, read: readJsonAt }), web = new Web();
   counts = usage({ id: env.OPENPANEL_CLIENT_ID, secret: env.OPENPANEL_CLIENT_SECRET, site: SITE, db: real.db, hash: guard.hash, later: waitUntil });
-  post = mail({ db: real.db, door: guard, site: SITE, post: t?.post ?? resend({ key: env.RESEND_API_KEY, from: env.ASK_FROM }), later: waitUntil });
+  const sends = t?.post ?? resend({ key: env.RESEND_API_KEY, from: env.ASK_FROM });
+  post = mail({ db: real.db, door: guard, site: SITE, post: sends, later: waitUntil });
+  begin = start({ door: guard, site: SITE, post: sends });
   made = makeOnline({ ...real, door: guard, grant, count: counts.count, google: t?.google ?? google({ id: env.GOOGLE_CLIENT_ID, secret: env.GOOGLE_CLIENT_SECRET }) });
   door = makeOutside({ ...real, door: guard, grant, online: made, page: page({ db: real.db, trees: trees(s.shared, s.pictures) }), web, count: counts.count });
   return made;
@@ -64,5 +67,7 @@ export function app() {
 export const counter = () => { app(); return counts; };
 /** Emails to whoever keeps a tree. */
 export const mailer = () => { app(); return post; };
+/** The link to start, by email. */
+export const starter = () => { app(); return begin; };
 /** Agents from outside. */
 export const outside = () => { app(); return door; };
