@@ -26,6 +26,7 @@ import { chosen, online, speak } from '@/lib/words.js';
 import { PAGES, type Shared } from '@/lib/shared-tree';
 import { Agents, AgentTab, Tick } from './agents';
 import { Download } from './download';
+import { Section, SignedIn } from './section';
 import { Code } from './steps';
 import { DoorPage, GoogleButton, homePage, OtherLanguages } from './door';
 import { App, type Extras } from './app';
@@ -271,26 +272,36 @@ const extras: Extras = {
   Family: FamilyTab,
   Comments: AboutThem,
   Agent: AgentTab,
-  Settings: Account,
+  Account,
+  Settings: AccountSettings,
 };
 async function choose(what: { mailed?: boolean; counted?: boolean }, path: string, on: boolean) {
   await api(path, { on });
   if (what.counted !== undefined) mem.set('uncounted', !on);
   app.set({ s: { ...kept(), account: { ...kept().account, ...what } } });
 }
+/** Who came in, and the way out. */
 function Account() {
-  const { email, counted, mailed } = kept().account;
+  const [busy, setBusy] = useState(false), [said, setSaid] = useState('');
+  const out = async () => { setBusy(true); setSaid(''); try { await api('/api/leave', {}); location.href = homePage(); } catch (e) { console.error(e); setBusy(false); setSaid(failed()); } };
+  return <Section name={T('Account', 'Cuenta', 'Аккаунт')}><SignedIn busy={busy} out={() => void out()}><b className="font-semibold">{kept().account.email}</b></SignedIn><p role="alert" className="text-[0.9rem] font-semibold text-stamp not-empty:mt-2">{said}</p></Section>;
+}
+function AccountSettings() {
+  const { counted, mailed } = kept().account;
   const forget = async () => {
     try { const { share } = kept(); if (share) await open(share).remove().catch((e: unknown) => { if ((e as { status?: number }).status !== 404) throw e; }); await api('/api/forget', { sure: true }); location.href = homePage(); } catch { return T('It didn\'t work. Try again', 'No funcionó. Probá de nuevo', 'Не получилось. Попробуйте ещё раз'); }
   };
   return (
     <>
       <Agents />
-      <p className="mt-4"><b className="font-semibold">{email}</b><br /><Button variant="plain" onClick={() => void api('/api/leave', {}).then(() => { location.href = homePage(); })}>{T('Leave on this device', 'Salir en este dispositivo', 'Выйти на этом устройстве')}</Button></p>
-      <Tick on={mailed !== false} work={(on) => choose({ mailed: on }, '/api/mailed', on)} about={T('One email, until you look. It never says who wrote or what.', 'Un solo email, hasta que lo mires. Nunca dice quién escribió ni qué.', 'Одно письмо, пока вы не заглянете. В нём не сказано, кто написал и что.')}>{T('Email me when my family writes', 'Avisarme por email cuando mi familia escribe', 'Сообщать по почте, когда пишет семья')}</Tick>
-      <Tick on={counted !== false} work={(on) => choose({ counted: on }, '/api/counted', on)} about={T('Things like "a tree came in". Never names or what is in your tree.', 'Cosas como "entró un árbol". Nunca nombres ni lo que hay en tu árbol.', 'Например, «загружено древо». Никаких имён и ничего из самого древа.')}>{T('Count what I use, to make Bisnonno better', 'Contar lo que uso, para mejorar Bisnonno', 'Учитывать, чем я пользуюсь, чтобы улучшать Bisnonno')}</Tick>
-      <p className="mt-3"><Download work={async () => saveAs([await (await answered('/api/all.json')).text()], 'bisnonno.json', 'application/json')}>{T('Download everything we keep about you', 'Descargar todo lo que guardamos de vos', 'Скачать всё, что мы о вас храним')}</Download></p>
-      <p className="mt-3"><Sure ask={T('This can\'t be undone. Press again to delete everything', 'No se puede deshacer. Tocá de nuevo para borrar todo', 'Отменить это нельзя. Нажмите ещё раз, чтобы удалить всё')} work={forget}>{T('Delete my account and everything in it', 'Borrar mi cuenta y todo lo que tiene', 'Удалить мой аккаунт и всё, что в нём есть')}</Sure></p>
+      <Section name={T('Emails and your data', 'Avisos y tus datos', 'Письма и ваши данные')}>
+        <Tick on={mailed !== false} work={(on) => choose({ mailed: on }, '/api/mailed', on)} about={T('One email, until you look. It never says who wrote or what.', 'Un solo email, hasta que lo mires. Nunca dice quién escribió ni qué.', 'Одно письмо, пока вы не заглянете. В нём не сказано, кто написал и что.')}>{T('Email me when my family writes', 'Avisarme por email cuando mi familia escribe', 'Сообщать по почте, когда пишет семья')}</Tick>
+        <Tick on={counted !== false} work={(on) => choose({ counted: on }, '/api/counted', on)} about={T('Things like "a tree came in". Never names or what is in your tree.', 'Cosas como "entró un árbol". Nunca nombres ni lo que hay en tu árbol.', 'Например, «загружено древо». Никаких имён и ничего из самого древа.')}>{T('Count what I use, to make Bisnonno better', 'Contar lo que uso, para mejorar Bisnonno', 'Учитывать, чем я пользуюсь, чтобы улучшать Bisnonno')}</Tick>
+        <p className="mt-3"><Download work={async () => saveAs([await (await answered('/api/all.json')).text()], 'bisnonno.json', 'application/json')}>{T('Download everything we keep about you', 'Descargar todo lo que guardamos de vos', 'Скачать всё, что мы о вас храним')}</Download></p>
+      </Section>
+      <Section name={T('Delete account', 'Borrar la cuenta', 'Удаление аккаунта')}>
+        <p><Sure ask={T('This can\'t be undone. Press again to delete everything', 'No se puede deshacer. Tocá de nuevo para borrar todo', 'Отменить это нельзя. Нажмите ещё раз, чтобы удалить всё')} work={forget}>{T('Delete my account and everything in it', 'Borrar mi cuenta y todo lo que tiene', 'Удалить мой аккаунт и всё, что в нём есть')}</Sure></p>
+      </Section>
     </>
   );
 }

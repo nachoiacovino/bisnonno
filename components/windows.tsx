@@ -11,7 +11,7 @@ import { closeWindow, windows } from '@/lib/windows';
 /** Draws whatever lib/windows.ts has open. */
 export function Windows() {
   const all = useStore(windows, (s) => s.all);
-  return all.map((w) => { const close = () => closeWindow(w.id); return <Dialog key={w.id} open onOpenChange={(open) => { if (!open) close(); }}><DialogContent aria-label={w.label}>{w.body(close)}</DialogContent></Dialog>; });
+  return all.map((w) => { const close = () => closeWindow(w.id); return <Dialog key={w.id} open onOpenChange={(open) => { if (!open) close(); }}><DialogContent aria-label={w.label} initialFocus={w.calm ? 'content' : undefined}>{w.body(close)}</DialogContent></Dialog>; });
 }
 
 /** Something to copy, and a button that says it's done. */

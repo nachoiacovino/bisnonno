@@ -2,6 +2,8 @@ import type { NextConfig } from 'next';
 
 const still = [{ key: 'X-Frame-Options', value: 'DENY' }, { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" }];
 
+const landing = process.env.LANDING_URL?.replace(/\/$/, '');
+
 export default {
   devIndicators: false,
   serverExternalPackages: ['pg'],
@@ -13,8 +15,10 @@ export default {
     // Not /computer: lib/computer.js gives that one stricter rules, and these would take their place.
     { source: '/:page(app|connect){/}?', headers: still },
   ],
-  // The pages around the app (guides, towns, privacy...) are on the website, which isn't here.
-  redirects: async () => ['/', '/es/', '/:page(guides|towns|provinces|words|gedcom|privacy|gedcom-viewer|print-family-tree|gedcom-to-excel)/:rest*', '/es/:page(guias|pueblos|provincias|palabras|gedcom|privacidad|visor-gedcom|imprimir-arbol-genealogico|gedcom-a-excel)/:rest*']
+  // The pages around the app (guides, towns, privacy...) are a website apart. On bisnonno.com, whatever isn't here is asked there, and the address stays the same.
+  rewrites: async () => ({ beforeFiles: [], afterFiles: [], fallback: landing ? [{ source: '/', destination: `${landing}/` }, { source: '/:path*', destination: `${landing}/:path*` }] : [] }),
+  // Without it, like on your computer, they open on bisnonno.com.
+  redirects: async () => (landing ? [] : ['/', '/es/', '/:page(guides|towns|provinces|words|gedcom|privacy|gedcom-viewer|print-family-tree|gedcom-to-excel)/:rest*', '/es/:page(guias|pueblos|provincias|palabras|gedcom|privacidad|visor-gedcom|imprimir-arbol-genealogico|gedcom-a-excel)/:rest*'])
     .map((source) => ({ source, destination: `https://bisnonno.com${source.replace(/\(.*\)/, '')}`, permanent: false })),
   // The app speaks three languages, each in its own layout, so the page for a wrong address belongs to none.
   experimental: { globalNotFound: true },

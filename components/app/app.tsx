@@ -33,13 +33,16 @@ import { Bring, Chat, USAGE } from './chat';
 import { Download } from './download';
 import { PersonPanel } from './person';
 import { Request } from './request';
+import { Section, SignedIn } from './section';
 import { Next } from './start';
 import { TakeOut } from '@/components/tree/take-out';
 import { answered, api, app, asksAbout, bringTree, chatIsTab, go, host, joiner, kept, phone, see, type Tab, t, take, tabNow, toMap, turn, waitingFor } from './state';
 
 /** What only the website has. */
 export interface Extras {
-  Top: ComponentType; More: ComponentType; Family: ComponentType; Comments: ComponentType<{ p: Person }>; Agent: ComponentType; Settings: ComponentType;
+  Top: ComponentType; More: ComponentType; Family: ComponentType; Comments: ComponentType<{ p: Person }>; Agent: ComponentType;
+  /** In Settings: who came in, at the top, and the rest at the end. */
+  Account: ComponentType; Settings: ComponentType;
   /** How many comments nobody has read. */
   useFresh: () => number;
 }
@@ -63,7 +66,7 @@ export function App({ extras }: { extras?: Extras }) {
   return (
     <TreeProvider value={view}>
       <Tabs value={tab} onValueChange={(to) => turn(to as Tab)} className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
-        <Header tabs={shown} tab={tab} Top={extras?.Top} More={extras?.Settings} useFresh={extras?.useFresh ?? none} />
+        <Header tabs={shown} tab={tab} extras={extras} useFresh={extras?.useFresh ?? none} />
         <main className={cn('grid min-h-0', extras ? 'grid-cols-[minmax(0,1fr)]' : 'grid-cols-[minmax(21rem,27rem)_minmax(0,1fr)] phone:grid-cols-[minmax(0,1fr)]')}>
           {!extras && (!small || tab === 'chat') && <Chat />}
           {(extras || tab !== 'chat') && <TabsContent key={tab} value={tab} className="grid min-h-0"><Work tab={tab} extras={extras} /></TabsContent>}
@@ -79,7 +82,7 @@ export function App({ extras }: { extras?: Extras }) {
 }
 
 const Badge = ({ children, label }: { children: ReactNode; label?: string }) => <b aria-label={label} className="ml-1.5 rounded-full bg-seal px-[0.42rem] text-[0.82rem] font-semibold text-white phone:ml-1">{children}</b>;
-function Header({ tabs, tab, Top, More, useFresh }: { tabs: Tab[]; tab: Tab; Top?: ComponentType; More?: ComponentType; useFresh: () => number }) {
+function Header({ tabs, tab, extras, useFresh }: { tabs: Tab[]; tab: Tab; extras?: Extras; useFresh: () => number }) {
   const { family } = useTree(), demo = useStore(app, (x) => x.s?.demo), live = useStore(app, (x) => !!x.live), fresh = useFresh(), waiting = family.tasks.filter((x) => !x.done && !x.sent).length + waitingFor(family).length;
   const many = (k: Tab) => (k === 'todo' ? waiting : k === 'family' ? fresh : 0);
   return (
@@ -89,8 +92,8 @@ function Header({ tabs, tab, Top, More, useFresh }: { tabs: Tab[]; tab: Tab; Top
       <TabsList aria-label="Bisnonno" className={cn('ml-auto gap-1 phone:order-2 phone:m-0 phone:w-full phone:gap-0 phone:overflow-x-auto phone:border-t phone:px-1.5 phone:[scrollbar-width:none]', !tabs.length && 'phone:hidden')}>
         {tabs.map((k) => <TabsTrigger key={k} value={k} onClick={() => { if (k === tab) turn(k); }} className={cn('py-2 phone:px-2 data-selected:shadow-[inset_0_-2px_var(--ink)] phone:min-h-11 phone:flex-[1_0_auto] phone:py-0 phone:text-[0.95rem]')}>{(t as Record<string, string>)[k]}{k === 'chat' && live && tab !== 'chat' && <Badge label={t.thinking}>…</Badge>}{many(k) > 0 && <Badge>{many(k)}</Badge>}</TabsTrigger>)}
       </TabsList>
-      {Top && <Top />}
-      <Button variant="nav" className="phone:mr-2" onClick={() => openWindow((close) => <Settings close={close} More={More} />)}>{t.settings}</Button>
+      {extras && <extras.Top />}
+      <Button variant="nav" className="phone:mr-2" onClick={() => openWindow((close) => <Settings close={close} extras={extras} />, { calm: true })}>{t.settings}</Button>
     </header>
   );
 }
@@ -181,27 +184,35 @@ async function withPhotos(tell: (x: string) => void) {
 }
 interface Models { models: { id: string; name: string }[]; chosen: string }
 const LOOKS: Record<Colours, AppSaid> = { device: ['Same as my device', 'Igual que mi dispositivo', 'Как на устройстве'], light: ['Light', 'Claro', 'Светлое'], dark: ['Dark', 'Oscuro', 'Тёмное'] };
-function Settings({ close, More }: { close: () => void; More?: ComponentType }) {
-  const s = kept(), a = s.account, [models, setModels] = useState<Models | string | null>(null), row = 'mt-4', b = 'font-semibold';
+function Settings({ close, extras }: { close: () => void; extras?: Extras }) {
+  const s = kept(), a = s.account, [models, setModels] = useState<Models | string | null>(null), about = 'text-[0.9rem] text-soft';
   useExternalSync(() => { let here = true; if (a.mode) void api<Models>('/api/models').then((m) => { if (here) setModels(m); }, (e: unknown) => { if (here) setModels(plain((e as Error).message, lang) ?? ''); }); return () => { here = false; }; }, [a.mode], 'servidor');
   return (
     <>
       <DialogTitle>{t.settings}</DialogTitle>
-      {a.mode && (
-        <>
-          <p className={row}><b className={b}>{t.account}</b><br />{a.mode === 'plan' ? <>{a.email && <>{a.email}<br /></>}{t.plan} · <Web href={USAGE}>{t.usage}</Web></> : t.key}</p>
-          <p className={row}><Label htmlFor="model">{t.model}</Label>{models && typeof models === 'object' ? <NativeSelect id="model" defaultValue={models.chosen} onChange={(e) => go(api('/api/model', { id: e.currentTarget.value }))}>{models.models.map((m) => <option key={m.id} value={m.id}>{m.name ?? m.id}</option>)}</NativeSelect> : <NativeSelect id="model" disabled><option>{models}</option></NativeSelect>}</p>
-        </>
+      {extras && <extras.Account />}
+      {(a.mode || a.planRefused) && (
+        <Section name={t.account}>
+          <SignedIn out={() => { close(); go(api<{ confirmed?: boolean }>('/api/logout', {}).then((r) => { if (!r.confirmed) app.set({ note: t.outMaybe }); })); }}>{!a.mode ? t.refused : a.mode === 'plan' ? <>{a.email && <><b className="font-semibold">{a.email}</b><br /></>}{t.plan} · <Web href={USAGE}>{t.usage}</Web></> : t.key}</SignedIn>
+          {a.mode && <p className="mt-3"><Label htmlFor="model">{t.model}</Label>{models && typeof models === 'object' ? <NativeSelect id="model" defaultValue={models.chosen} onChange={(e) => go(api('/api/model', { id: e.currentTarget.value }))}>{models.models.map((m) => <option key={m.id} value={m.id}>{m.name ?? m.id}</option>)}</NativeSelect> : <NativeSelect id="model" disabled><option>{models}</option></NativeSelect>}</p>}
+        </Section>
       )}
-      {!host.online && <p className={row}><b className={b}>{t.folder}</b><br /><code className="text-[0.9rem]">{s.folder}</code></p>}
-      <p className={row}><Label htmlFor="lang">{t.language}</Label><NativeSelect id="lang" defaultValue={lang} onChange={(e) => speak(e.currentTarget.value as Lang)}>{Object.entries(APP_LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</NativeSelect></p>
-      <p className={row}><Label htmlFor="look">{T('Appearance', 'Apariencia', 'Оформление')}</Label><NativeSelect id="look" defaultValue={lookNow()} onChange={(e) => wear(e.currentTarget.value as Colours)}>{Object.entries(LOOKS).map(([k, v]) => <option key={k} value={k}>{T(...v)}</option>)}</NativeSelect></p>
-      <p className={row}><Bring /><br /><span className="text-[0.9rem] text-soft">{t.bringText}</span></p>
-      <p className={row}><Download work={async () => saveAs([await (await answered('/api/tree.ged')).text()], 'family.ged', 'text/plain')}>{t.export}</Download><br /><span className="text-[0.9rem] text-soft">{t.exportText}</span><br /><Download small work={withPhotos}>{T('Download it with photos and scans', 'Descargarlo con fotos y documentos', 'Скачать с фото и документами')}</Download>{!!s.family.root && <><br /><Button variant="plain" size="sm" onClick={() => { close(); openWindow((shut) => <TakeOut family={s.family} title={t.tree} first="print" close={shut} />); }}>{T('Print it, or take it to Excel', 'Imprimirlo, o llevarlo a Excel', 'Распечатать или открыть в Excel')}</Button></>}</p>
-      <p className={row}><Web href={lang === 'es' ? 'https://bisnonno.com/es/#ask' : 'https://bisnonno.com/#ask'}>{t.help}</Web></p>
-      {More && <More />}
-      <DialogFooter>
-        {(a.mode || a.planRefused) && <Button variant="plain" onClick={() => { close(); go(api<{ confirmed?: boolean }>('/api/logout', {}).then((r) => { if (!r.confirmed) app.set({ note: t.outMaybe }); })); }}>{t.out}</Button>}
+      <Section name={T('Language and appearance', 'Idioma y apariencia', 'Язык и оформление')}>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3 phone:grid-cols-1">
+          <p><Label htmlFor="lang">{t.language}</Label><NativeSelect id="lang" defaultValue={lang} onChange={(e) => speak(e.currentTarget.value as Lang)}>{Object.entries(APP_LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</NativeSelect></p>
+          <p><Label htmlFor="look">{T('Appearance', 'Apariencia', 'Оформление')}</Label><NativeSelect id="look" defaultValue={lookNow()} onChange={(e) => wear(e.currentTarget.value as Colours)}>{Object.entries(LOOKS).map(([k, v]) => <option key={k} value={k}>{T(...v)}</option>)}</NativeSelect></p>
+        </div>
+      </Section>
+      <Section name={T('Your tree', 'Tu árbol', 'Ваше древо')}>
+        {!host.online && <p className="mb-3">{t.folder}<br /><code className="text-[0.9rem]">{s.folder}</code></p>}
+        <p><Download work={async () => saveAs([await (await answered('/api/tree.ged')).text()], 'family.ged', 'text/plain')}>{t.export}</Download><br /><span className={about}>{t.exportText}</span></p>
+        <p className="mt-2"><Download work={withPhotos}>{T('Download it with photos and scans', 'Descargarlo con fotos y documentos', 'Скачать с фото и документами')}</Download></p>
+        {!!s.family.root && <p className="mt-2"><Button variant="plain" onClick={() => { close(); openWindow((shut) => <TakeOut family={s.family} title={t.tree} first="print" close={shut} />); }}>{T('Print it, or take it to Excel', 'Imprimirlo, o llevarlo a Excel', 'Распечатать или открыть в Excel')}</Button></p>}
+        <p className="mt-2"><Bring /><br /><span className={about}>{t.bringText}</span></p>
+      </Section>
+      {extras && <extras.Settings />}
+      <DialogFooter className="mt-6 border-t pt-4">
+        <Web className="mr-auto" href={lang === 'es' ? 'https://bisnonno.com/es/#ask' : 'https://bisnonno.com/#ask'}>{t.help}</Web>
         <Button onClick={close}>{t.close}</Button>
       </DialogFooter>
     </>

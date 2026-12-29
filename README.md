@@ -120,7 +120,7 @@ The other pages of bisnonno.com, such as its guides and its privacy page, are a 
 
 Do you know the archives of a country well? The guides about countries are by Stas Kulesh, so [send it there](https://github.com/sliday/genealogy-research) and more people get it. We bring them here from time to time.
 
-Pull requests are welcome. This is a copy of the code we work on, so we don't press merge: we add your change to ours with your name on it, and it comes back here with the next update. After a change in `guides/`, we make `lib/guides.json`, the file the app reads.
+Pull requests are welcome. bisnonno.com runs from this repo: what gets merged into `main` is published. After a change in `guides/`, run `node scripts/guides.mjs`, which makes `lib/guides.json`, the file the app reads.
 
 ## License
 
