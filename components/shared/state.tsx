@@ -73,11 +73,11 @@ export const kinOf = (p: Person) => upper(relation(family() as never, meIn(get()
 /** What went wrong, for people. */
 export const say = (e: unknown) => {
   const { message, status } = e as Failure;
-  return /too many pictures/.test(message) ? T('A tree can have up to 600 pictures.', 'Un árbol puede tener hasta 600 imágenes.', 'В древе может быть не больше 600 изображений.')
-    : status === 0 ? T('You seem to be offline.', 'Parece que no hay conexión.', 'Похоже, нет интернета.')
-    : status === 429 ? T('Too many in an hour. Try again later.', 'Demasiados en una hora. Probá más tarde.', 'Слишком много за час. Попробуйте позже.')
-    : status === 413 || /Wrong tree/.test(message) ? T('This tree is too big to share.', 'Este árbol es demasiado grande para compartir.', 'Это древо слишком большое, чтобы им поделиться.')
-    : T('It didn\'t work. Try again in a minute.', 'No funcionó. Probá en un minuto.', 'Не получилось. Попробуйте через минуту.');
+  return /too many pictures/.test(message) ? T('A tree can have up to 600 pictures.', 'Un árbol puede tener hasta 600 imágenes.', 'В древе может быть не больше 600 изображений.', 'Uma árvore pode ter até 600 imagens.', 'Ein Stammbaum kann bis zu 600 Bilder haben.')
+    : status === 0 ? T('You seem to be offline.', 'Parece que no hay conexión.', 'Похоже, нет интернета.', 'Parece que você está sem internet.', 'Du scheinst offline zu sein.')
+    : status === 429 ? T('Too many in an hour. Try again later.', 'Demasiados en una hora. Probá más tarde.', 'Слишком много за час. Попробуйте позже.', 'Muitos em uma hora. Tente mais tarde.', 'Zu viele in einer Stunde. Versuch es später noch einmal.')
+    : status === 413 || /Wrong tree/.test(message) ? T('This tree is too big to share.', 'Este árbol es demasiado grande para compartir.', 'Это древо слишком большое, чтобы им поделиться.', 'Esta árvore é grande demais para compartilhar.', 'Dieser Stammbaum ist zu groß zum Teilen.')
+    : T('It didn\'t work. Try again in a minute.', 'No funcionó. Probá en un minuto.', 'Не получилось. Попробуйте через минуту.', 'Não funcionou. Tente de novo em um minuto.', 'Es hat nicht geklappt. Versuch es in einer Minute noch einmal.');
 };
 
 // Every step is a page of the browser's history, so going back closes what was opened last.
@@ -117,7 +117,7 @@ export function openPicture(p: Picture): string | Promise<string> {
 // Ways in
 export async function load(file: File): Promise<{ report: Report } | { problem: string }> {
   if (get().shared) history.pushState(null, '', page());
-  set({ problem: T('Reading…', 'Leyendo…', 'Читаем…') });
+  set({ problem: T('Reading…', 'Leyendo…', 'Читаем…', 'Lendo…', 'Wird gelesen…') });
   try {
     const { readWithPictures } = await ready.reader(), { data, report, files } = (await readWithPictures(new Uint8Array(await file.arrayBuffer()), file.name)) as unknown as { data: Family; report: Report; files: Files };
     for (const u of urls.values()) URL.revokeObjectURL(u);
@@ -128,7 +128,7 @@ export async function load(file: File): Promise<{ report: Report } | { problem: 
     return { report };
   } catch (e) {
     const { message } = e as Error;
-    const problem = /password|too big/.test(message) ? plain(message, lang) : /GEDCOM|zip/.test(message) ? T('That is not a GEDCOM file. It ends in .ged or .zip.', 'Ese no es un archivo GEDCOM. Termina en .ged o .zip.', 'Это не файл GEDCOM. Он заканчивается на .ged или .zip.') : T('We couldn\'t read that file.', 'No pudimos leer ese archivo.', 'Не удалось прочитать этот файл.');
+    const problem = /password|too big/.test(message) ? plain(message, lang) : /GEDCOM|zip/.test(message) ? T('That is not a GEDCOM file. It ends in .ged or .zip.', 'Ese no es un archivo GEDCOM. Termina en .ged o .zip.', 'Это не файл GEDCOM. Он заканчивается на .ged или .zip.', 'Esse não é um arquivo GEDCOM. Ele termina em .ged ou .zip.', 'Das ist keine GEDCOM-Datei. Sie endet auf .ged oder .zip.') : T('We couldn\'t read that file.', 'No pudimos leer ese archivo.', 'Не удалось прочитать этот файл.', 'Não conseguimos ler esse arquivo.', 'Wir konnten diese Datei nicht lesen.');
     if (!/GEDCOM|zip|too big/.test(message)) console.error(e);
     counted('tree_not_opened', { why: whyNot(message) });
     set({ problem });
@@ -141,7 +141,7 @@ export async function tryIt(stay = false) {
   const { family: data, notes, pages } = await ready.sample(lang);
   for (const l of data.links) if (l.grade !== 'lead') l.said = l.grade;
   freshTree(); samplePages = pages;
-  set({ ...NOTHING, raw: data, root: data.root, notes, invented: true, title: T('An invented family', 'Una familia inventada', 'Вымышленная семья') });
+  set({ ...NOTHING, raw: data, root: data.root, notes, invented: true, title: T('An invented family', 'Una familia inventada', 'Вымышленная семья', 'Uma família inventada', 'Eine erfundene Familie') });
   if (stay) history.replaceState(here(), ''); else history.pushState(here(), '');
 }
 /** Opens what the address says. */
@@ -151,19 +151,19 @@ export async function visit() {
   // The drawing comes together with the tree, not after it.
   void ready.viewer();
   s.owner ??= known().find((x) => x.id === s.id)?.owner;
-  set({ view: 'tree', side: null, look: null, problem: T('Opening the tree…', 'Abriendo el árbol…', 'Открываем древо…') });
+  set({ view: 'tree', side: null, look: null, problem: T('Opening the tree…', 'Abriendo el árbol…', 'Открываем древо…', 'Abrindo a árvore…', 'Stammbaum wird geöffnet…') });
   // The owner's part leaves the address bar, so copying it from there is always safe.
   history.replaceState(here(), '', s.link(base()));
   try {
     const { value, notes } = await s.open(), people = mem.get<Record<string, string>>('me', {}), me = people[s.id], raw = withScans(value.data);
     freshTree();
     // The link is an invitation: whoever opens it for the first time says who they are.
-    set({ ...NOTHING, shared: s, raw, kept: value.kept === true, account: value.account === true, start: raw.root, me, root: rootFor(raw, raw.root, me), title: value.title, notes, problem: '', asking: !s.owner && !(s.id in people) });
+    set({ ...NOTHING, shared: s, raw, kept: value.kept === true, account: value.account === true, start: raw.root, me, root: rootFor(raw, raw.root, me), title: translated(raw).title ?? value.title, notes, problem: '', asking: !s.owner && !(s.id in people) });
     keep();
     if (!s.owner) counted('family_link_opened');
   } catch (e) {
     const { status, name } = e as Failure;
-    set({ problem: status === 404 || name === 'OperationError' ? T('This link doesn\'t open a tree. Check that it\'s complete, or ask for it again. It may have been deleted.', 'Este enlace no abre ningún árbol. Fijate que esté completo, o pedilo de nuevo. Puede que lo hayan borrado.', 'По этой ссылке древо не открывается. Проверьте, что она скопирована целиком, или попросите прислать её ещё раз. Возможно, древо удалили.') : say(e) });
+    set({ problem: status === 404 || name === 'OperationError' ? T('This link doesn\'t open a tree. Check that it\'s complete, or ask for it again. It may have been deleted.', 'Este enlace no abre ningún árbol. Fijate que esté completo, o pedilo de nuevo. Puede que lo hayan borrado.', 'По этой ссылке древо не открывается. Проверьте, что она скопирована целиком, или попросите прислать её ещё раз. Возможно, древо удалили.', 'Este link não abre nenhuma árvore. Veja se está completo ou peça de novo. Talvez tenha sido apagado.', 'Dieser Link öffnet keinen Stammbaum. Prüfe, ob er vollständig ist, oder lass ihn dir noch einmal schicken. Vielleicht wurde er gelöscht.') : say(e) });
   }
 }
 
@@ -226,7 +226,7 @@ async function send(s: Shared, data: Family, files: Files, tell: (x: string) => 
     }
     delete p.path;
     Object.assign(p, { file: sent.get(id), mark });
-    tell(`${T('Pictures', 'Fotos', 'Снимки')}: ${++done} / ${todo.length}`);
+    tell(`${T('Pictures', 'Fotos', 'Снимки', 'Fotos', 'Bilder')}: ${++done} / ${todo.length}`);
   };
   // Three at a time: they all write in the same list.
   await Promise.all([1, 2, 3].map(async () => { for (let p = queue.shift(); p && !failed; p = queue.shift()) try { await one(p); } catch (e) { failed ??= e; } }));

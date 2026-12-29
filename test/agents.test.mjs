@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
+import { inTongue } from '../lib/said.js';
 import { Shared } from '../lib/vault.js';
 import { clean } from '../lib/server/page.js';
 import { world } from './world.mjs';
@@ -291,12 +292,20 @@ test('the family\'s page: updated and read, never deleted', async (t) => {
   const [again] = (await a.see('read_comments')).comments;
   assert.deepEqual([again.answers.length, again.answers[1].is.name, again.answers[1].keeps_the_tree], [2, 'Rosa Prova', undefined], 'only whoever keeps the tree settles');
   await a.use('save_parent', { child: rosa, parent: father, grade: 'probable', why: 'The act', sources: [act] });
-  assert.match(String(await a.use('update_family_page', { lang: 'es' })), /up to date\.$/);
+  assert.match(String(await a.use('update_family_page', {})), /up to date\.$/);
+  // Before it goes to somebody who reads another language, it says what they would find untranslated.
+  assert.match(String(await a.use('update_family_page', { lang: 'de' })), /\d+ of its \d+ texts have no German version/);
+  const todo = await a.see('what_to_translate', { lang: 'de' });
+  assert.equal(todo.texts.length, todo.missing);
+  assert.ok(todo.texts.some((x) => x.text === 'The Provas' && x.part === 'title'), 'the name of the tree too');
+  await a.use('translate', { lang: 'de', texts: todo.texts.map((x) => ({ key: x.key, to: `DE ${x.text}` })) });
+  assert.deepEqual([(await a.see('what_to_translate', { lang: 'de' })).missing, (await a.see('what_to_translate', { lang: 'pt' })).missing, Object.keys((await a.see('read_tree')).translated)], [0, todo.missing, ['de']]);
+  assert.match(String(await a.use('update_family_page', { lang: 'de' })), /up to date\.$/);
   const { value } = await new Shared({ id: s.id, key, via }).open();
-  assert.deepEqual([value.title, value.data.people[rosa].name, value.data.links[0].said, value.data.pictures.map((x) => x.paper), 'page' in value.data.sources[act]], ['The Provas', 'Rosa Prova', 'probable', [act], false]);
+  assert.deepEqual([value.title, inTongue(value.data, 'de').title, value.data.people[rosa].name, value.data.links[0].said, value.data.pictures.map((x) => x.paper), 'page' in value.data.sources[act]], ['The Provas', 'DE The Provas', 'Rosa Prova', 'probable', [act], false]);
   assert.match(await new Shared({ id: s.id, key, via }).picture(value.data.pictures[0].file), /^data:image\/png/);
   const { share, version } = await ana.state();
-  assert.deepEqual([share.version, share.lang, share.id], [version, 'es', s.id]);
+  assert.deepEqual([share.version, share.lang, share.reads, share.id], [version, undefined, 'de', s.id], 'the family reads German, and the app of whoever keeps the tree stays as it was');
   assert.ok(page);
   // A file put there by hand isn't written over.
   await s.replace({ title: 'The Provas', data: { people: {} }, kept: true });

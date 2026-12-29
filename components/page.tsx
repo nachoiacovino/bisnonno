@@ -27,8 +27,8 @@ export const Html = ({ lang, pass, children }: { lang: Lang; pass?: string; chil
 const link = 'underline underline-offset-[0.22em] hover:text-stamp';
 /** The masthead. */
 export function Masthead({ said, alt }: { said: Lang; alt: Text }) {
-  const lang = said === 'es' ? 'es' : 'en', others = said === 'ru' ? (['en', 'es'] as const) : ([said === 'es' ? 'en' : 'es'] as const);
-  const nav = said === 'ru' ? [] : [[paths.tree[lang], lang === 'es' ? 'Tu árbol' : 'Your tree'], [paths.guides[lang], lang === 'es' ? 'Guías' : 'Guides'], [paths.towns[lang], lang === 'es' ? 'Italia' : 'Italy'], ['/app/', lang === 'es' ? 'Entrar' : 'Sign in']];
+  const lang = said === 'es' ? 'es' : 'en', here = said === lang, others = here ? ([said === 'es' ? 'en' : 'es'] as const) : (['en', 'es'] as const);
+  const nav = !here ? [] : [[paths.tree[lang], lang === 'es' ? 'Tu árbol' : 'Your tree'], [paths.guides[lang], lang === 'es' ? 'Guías' : 'Guides'], [paths.towns[lang], lang === 'es' ? 'Italia' : 'Italy'], ['/app/', lang === 'es' ? 'Entrar' : 'Sign in']];
   return (
     <header className="wrap pt-3">
       <div className="flex items-baseline justify-between text-[0.92rem] text-soft"><Today lang={said} /><p className="flex gap-x-4">{others.map((l) => <a key={l} href={alt[l]} hrefLang={l} lang={l} className={`${link} py-1`}>{l === 'es' ? 'Español' : 'English'}</a>)}</p></div>

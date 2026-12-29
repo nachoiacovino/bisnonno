@@ -10,7 +10,7 @@ import { DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Small } from '@/components/tree';
 import { useExternalSync } from '@/hooks/use-external-sync';
-import { moment, type Said, T } from '@/lib/say';
+import { type AppSaid, inApp as T, moment } from '@/lib/say';
 import { useStore } from '@/lib/store';
 import { openWindow } from '@/lib/windows';
 import { Said as Message } from './chat';
@@ -19,7 +19,7 @@ import { Steps } from './steps';
 import { api, app, kept, t } from './state';
 
 /** What each tool did, for people. */
-const DID: Record<string, Said> = {
+const DID: Record<string, AppSaid> = {
   add_source: ['added a source', 'agregó una fuente', 'добавил источник'], save_source: ['corrected a source', 'corrigió una fuente', 'исправил источник'], open_page: ['kept a page', 'guardó una página', 'сохранил страницу'], add_page: ['added a page', 'agregó una página', 'добавил страницу'], upload: ['added a file', 'agregó un archivo', 'добавил файл'],
   save_person: ['saved a person', 'guardó a una persona', 'записал человека'], save_parent: ['saved a parent', 'guardó un padre o madre', 'записал родителя'], remove_parent: ['took away a parent', 'sacó un padre o madre', 'убрал родителя'], propose_proven: ['proposed a proof', 'propuso una prueba', 'предложил подтвердить'], set_photo: ['chose a photo', 'eligió una foto', 'выбрал фото'], set_start: ['chose who the tree starts from', 'eligió desde quién empieza', 'выбрал начало древа'],
   save_many: ['made many changes', 'hizo muchos cambios', 'внёс много изменений'], drop_source: ['took a source off', 'sacó una fuente', 'убрал источник'], move_source: ['moved claims to another source', 'pasó datos a otra fuente', 'перенёс данные на другой источник'], merge_people: ['joined two entries for one person', 'unió dos fichas de una persona', 'объединил две записи об одном человеке'], confirm_proven: ['marked a parent as proven, because you said so', 'dio a un padre o madre por probado, porque se lo dijiste', 'отметил родителя как подтверждённого с ваших слов'], doubt_proven: ['cast doubt on a proven parent', 'puso en duda un padre probado', 'усомнился в подтверждённом родителе'],

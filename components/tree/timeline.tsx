@@ -21,7 +21,7 @@ const lineIn = once((f: Family) => timeline(f as never, new Set(seatsOf(f).map((
 /** Only a tree with dates has a timeline. */
 export const dated = once((f: Family) => Object.values(f.people).some((p) => !p.living && [p.birth, p.death, ...(p.life ?? [])].some((e) => yearOf(e) !== null)));
 
-const label = (c: number) => (c < 0 ? T(`${-c} BC and after`, `${-c} a. C. y después`, `${-c} до н. э. и позже`) : T(`${c}s`, `Años ${c}`, `${c}-е годы`));
+const label = (c: number) => (c < 0 ? T(`${-c} BC and after`, `${-c} a. C. y después`, `${-c} до н. э. и позже`, `${-c} a.C. e depois`, `${-c} v. Chr. und danach`) : T(`${c}s`, `Años ${c}`, `${c}-е годы`, `Anos ${c}`, `${c}er`));
 
 /** Everything with a date, in order. It starts with the direct line: with everybody it's a lot. how: what somebody is to whoever is looking. */
 export function Timeline({ how }: { how?: (p: Person) => ReactNode }) {
@@ -29,8 +29,8 @@ export function Timeline({ how }: { how?: (p: Person) => ReactNode }) {
   const centuries = Map.groupBy(all, (x) => Math.floor((yearOf(x.event) ?? 0) / 100) * 100);
   return (
     <>
-      <ToggleGroup aria-label={T('Timeline', 'Tiempo', 'Время')} deselectable={false} value={[everybody ? 'all' : 'line']} onValueChange={([to]) => setEverybody(to === 'all')}><ToggleGroupItem value="line">{T('Ancestors', 'Antepasados', 'Предки')}</ToggleGroupItem><ToggleGroupItem value="all">{T('Everybody', 'Todos', 'Все')}</ToggleGroupItem></ToggleGroup>
-      {!all.length && <p className="mt-4">{T('Nobody has a date yet.', 'Todavía nadie tiene fecha.', 'Дат пока нет.')}</p>}
+      <ToggleGroup aria-label={T('Timeline', 'Tiempo', 'Время', 'Linha do tempo', 'Zeitleiste')} deselectable={false} value={[everybody ? 'all' : 'line']} onValueChange={([to]) => setEverybody(to === 'all')}><ToggleGroupItem value="line">{T('Ancestors', 'Antepasados', 'Предки', 'Antepassados', 'Vorfahren')}</ToggleGroupItem><ToggleGroupItem value="all">{T('Everybody', 'Todos', 'Все', 'Todos', 'Alle')}</ToggleGroupItem></ToggleGroup>
+      {!all.length && <p className="mt-4">{T('Nobody has a date yet.', 'Todavía nadie tiene fecha.', 'Дат пока нет.', 'Ninguém tem data ainda.', 'Noch hat niemand ein Datum.')}</p>}
       {centuries.size > 1 && <p className="mt-3.5 flex flex-wrap gap-x-4 gap-y-0.5">{[...centuries.keys()].map((c) => <Button key={c} variant="plain" onClick={() => document.getElementById(`c${c}`)?.scrollIntoView({ behavior: 'smooth' })}>{label(c)}</Button>)}</p>}
       {[...centuries].map(([c, list]) => (
         <section key={`${everybody} ${c}`} id={`c${c}`} className="mt-9">

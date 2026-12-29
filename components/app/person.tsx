@@ -16,7 +16,7 @@ import { word } from '@/lib/events.js';
 import { relation } from '@/lib/kin.js';
 import { notes as notesIn, reason } from '@/lib/plain.js';
 import { inMemory, sureOf } from '@/lib/proof.js';
-import { lang, T, upper } from '@/lib/say';
+import { inApp as T, lang, upper } from '@/lib/say';
 import { useStore } from '@/lib/store';
 import type { Link, Person, Second, Source } from '@/lib/types';
 import { api, app, asksAbout, asPicture, go, gradeName, host, joiner, reread, see, send, setPhoto, t } from './state';

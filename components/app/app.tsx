@@ -24,7 +24,7 @@ import { whoIs } from '@/lib/people';
 import { look as lookNow, type Look as Colours, wear } from '@/lib/look';
 import { plain } from '@/lib/plain.js';
 import { sureOf } from '@/lib/proof.js';
-import { count, LANGS, lang, type Said, T } from '@/lib/say';
+import { APP_LANGS, type AppSaid, count, inApp as T, lang } from '@/lib/say';
 import { useStore } from '@/lib/store';
 import type { Family, Lang, Person, Told } from '@/lib/types';
 import { openWindow } from '@/lib/windows';
@@ -180,7 +180,7 @@ async function withPhotos(tell: (x: string) => void) {
   saveAs((await treeZip(ged, pagesIn(ged), async (p: string) => (await answered(`/pages/${p}`)).arrayBuffer(), (n: number, all: number) => tell(`${n} / ${all}`))) as BlobPart[], 'family.zip', 'application/zip');
 }
 interface Models { models: { id: string; name: string }[]; chosen: string }
-const LOOKS: Record<Colours, Said> = { device: ['Same as my device', 'Igual que mi dispositivo', 'Как на устройстве'], light: ['Light', 'Claro', 'Светлое'], dark: ['Dark', 'Oscuro', 'Тёмное'] };
+const LOOKS: Record<Colours, AppSaid> = { device: ['Same as my device', 'Igual que mi dispositivo', 'Как на устройстве'], light: ['Light', 'Claro', 'Светлое'], dark: ['Dark', 'Oscuro', 'Тёмное'] };
 function Settings({ close, More }: { close: () => void; More?: ComponentType }) {
   const s = kept(), a = s.account, [models, setModels] = useState<Models | string | null>(null), row = 'mt-4', b = 'font-semibold';
   useExternalSync(() => { let here = true; if (a.mode) void api<Models>('/api/models').then((m) => { if (here) setModels(m); }, (e: unknown) => { if (here) setModels(plain((e as Error).message, lang) ?? ''); }); return () => { here = false; }; }, [a.mode], 'servidor');
@@ -194,7 +194,7 @@ function Settings({ close, More }: { close: () => void; More?: ComponentType }) 
         </>
       )}
       {!host.online && <p className={row}><b className={b}>{t.folder}</b><br /><code className="text-[0.9rem]">{s.folder}</code></p>}
-      <p className={row}><Label htmlFor="lang">{t.language}</Label><NativeSelect id="lang" defaultValue={lang} onChange={(e) => speak(e.currentTarget.value as Lang)}>{Object.entries(LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</NativeSelect></p>
+      <p className={row}><Label htmlFor="lang">{t.language}</Label><NativeSelect id="lang" defaultValue={lang} onChange={(e) => speak(e.currentTarget.value as Lang)}>{Object.entries(APP_LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</NativeSelect></p>
       <p className={row}><Label htmlFor="look">{T('Appearance', 'Apariencia', 'Оформление')}</Label><NativeSelect id="look" defaultValue={lookNow()} onChange={(e) => wear(e.currentTarget.value as Colours)}>{Object.entries(LOOKS).map(([k, v]) => <option key={k} value={k}>{T(...v)}</option>)}</NativeSelect></p>
       <p className={row}><Bring /><br /><span className="text-[0.9rem] text-soft">{t.bringText}</span></p>
       <p className={row}><Download work={async () => saveAs([await (await answered('/api/tree.ged')).text()], 'family.ged', 'text/plain')}>{t.export}</Download><br /><span className="text-[0.9rem] text-soft">{t.exportText}</span><br /><Download small work={withPhotos}>{T('Download it with photos and scans', 'Descargarlo con fotos y documentos', 'Скачать с фото и документами')}</Download>{!!s.family.root && <><br /><Button variant="plain" size="sm" onClick={() => { close(); openWindow((shut) => <TakeOut family={s.family} title={t.tree} first="print" close={shut} />); }}>{T('Print it, or take it to Excel', 'Imprimirlo, o llevarlo a Excel', 'Распечатать или открыть в Excel')}</Button></>}</p>

@@ -29,6 +29,10 @@ const parts = (g) => (/^Multi/.test(g.type) ? g.coordinates : [g.coordinates]);
 const land = read('land').flatMap((f) => parts(f.geometry)).flat().filter((r) => r.some(([, lat]) => lat > -60)).map(pack).filter((r) => r.length > 6);
 // Borders somebody disputes are left out: this is a map of a family, not of who owns what.
 const borders = read('admin_0_boundary_lines_land').filter((f) => /^International/.test(f.properties.FEATURECLA)).flatMap((f) => parts(f.geometry)).map(pack);
-const names = read('admin_0_countries').filter((f) => { const c = f.geometry.coordinates.flat(9), lat = c.filter((_, i) => i % 2); return Math.max(...lat) - Math.min(...lat) > 1.5; }).map((f) => f.properties).filter((p) => p.LABELRANK < 7).sort((a, b) => a.LABELRANK - b.LABELRANK).map((p) => [Math.round(p.LABEL_Y * 10) / 10, Math.round(p.LABEL_X * 10) / 10, p.NAME_EN, p.NAME_ES, p.NAME_RU]);
+// Natural Earth's Portuguese is the one from Portugal, and the page speaks the one from Brazil.
+const regions = new Intl.DisplayNames('pt-BR', { type: 'region', fallback: 'none' }), taken = new Set();
+/** Some islands carry the code of their country, which only the country itself gets. */
+const brazil = (p) => { const c = p.ISO_A2_EH, own = /^[A-Z]{2}$/.test(c) && !taken.has(c) && regions.of(c); taken.add(c); return own || p.NAME_PT; };
+const names = read('admin_0_countries').filter((f) => { const c = f.geometry.coordinates.flat(9), lat = c.filter((_, i) => i % 2); return Math.max(...lat) - Math.min(...lat) > 1.5; }).map((f) => f.properties).filter((p) => p.LABELRANK < 7).sort((a, b) => a.LABELRANK - b.LABELRANK).map((p) => [Math.round(p.LABEL_Y * 10) / 10, Math.round(p.LABEL_X * 10) / 10, p.NAME_EN, p.NAME_ES, p.NAME_RU, brazil(p), p.NAME_DE]);
 writeFileSync(new URL('../public/map.json', import.meta.url), JSON.stringify({ land, borders, names }));
 console.log(land.length, 'coasts', borders.length, 'borders', names.length, 'countries');

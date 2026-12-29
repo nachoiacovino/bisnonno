@@ -71,12 +71,12 @@ function Ways({ dropping, read }: { dropping: boolean; read: (f: File) => void }
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         {/* A label opens the file window by itself, also before the page is ready. */}
         <Label variant="button">
-          {T('Choose my file', 'Elegir mi archivo', 'Выбрать файл')}
+          {T('Choose my file', 'Elegir mi archivo', 'Выбрать файл', 'Escolher meu arquivo', 'Meine Datei auswählen')}
           <Input id="file" type="file" accept={TREES} className="sr-only!" onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) read(f); e.currentTarget.value = ''; }} />
         </Label>
-        <Button id="sample" variant="plain" onClick={() => void tree.tryIt()}>{T('Look at an invented family', 'Mirar una familia inventada', 'Посмотреть вымышленную семью')}</Button>
+        <Button id="sample" variant="plain" onClick={() => void tree.tryIt()}>{T('Look at an invented family', 'Mirar una familia inventada', 'Посмотреть вымышленную семью', 'Ver uma família inventada', 'Eine erfundene Familie ansehen')}</Button>
       </div>
-      <p className="mt-3 text-soft">{T('A GEDCOM file, .ged or .zip. You can also drop it here.', 'Un archivo GEDCOM, .ged o .zip. También podés soltarlo acá.', 'Файл GEDCOM: .ged или .zip. Его можно и перетащить сюда.')}</p>
+      <p className="mt-3 text-soft">{T('A GEDCOM file, .ged or .zip. You can also drop it here.', 'Un archivo GEDCOM, .ged o .zip. También podés soltarlo acá.', 'Файл GEDCOM: .ged или .zip. Его можно и перетащить сюда.', 'Um arquivo GEDCOM, .ged ou .zip. Você também pode soltá-lo aqui.', 'Eine GEDCOM-Datei, .ged oder .zip. Du kannst sie auch hierher ziehen.')}</p>
       <p role="alert" className="mt-3 font-semibold text-stamp">{problem}</p>
     </div>
   );
@@ -86,9 +86,9 @@ function Mine() {
   const mine = useStore(tree.store, (s) => s.mine);
   return mine.length > 0 && (
     <div className="mt-8 max-w-2xl">
-      <h2 className="text-xl">{T('Trees you\'ve opened here', 'Árboles que abriste acá', 'Древа, которые вы здесь открывали')}</h2>
-      <ul className="mt-2">{mine.map((x) => <li key={x.id} className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t py-3"><a className="font-semibold underline underline-offset-[0.22em] hover:text-stamp" href={`#${x.id}.${x.key}`}>{x.title}</a><span className="text-[0.92rem] text-soft">{x.owner ? T('yours', 'tuyo', 'ваше') : T('shared with you', 'te lo compartieron', 'с вами поделились')}</span><Button variant="plain" onClick={() => tree.forget(x.id)}>{T('Forget', 'Olvidar', 'Забыть')}</Button></li>)}</ul>
-      <p className="text-[0.92rem] text-soft">{T('Forgetting only removes it from this list. If it\'s yours and you didn\'t save the owner link, you won\'t be able to change it.', 'Olvidar solo lo saca de esta lista. Si es tuyo y no guardaste el enlace de dueño, después no vas a poder cambiarlo.', 'Древо исчезнет только из этого списка. Если оно ваше и вы не сохранили ссылку хозяина, изменить его потом не получится.')}</p>
+      <h2 className="text-xl">{T('Trees you\'ve opened here', 'Árboles que abriste acá', 'Древа, которые вы здесь открывали', 'Árvores que você abriu aqui', 'Stammbäume, die du hier geöffnet hast')}</h2>
+      <ul className="mt-2">{mine.map((x) => <li key={x.id} className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t py-3"><a className="font-semibold underline underline-offset-[0.22em] hover:text-stamp" href={`#${x.id}.${x.key}`}>{x.title}</a><span className="text-[0.92rem] text-soft">{x.owner ? T('yours', 'tuyo', 'ваше', 'sua', 'deiner') : T('shared with you', 'te lo compartieron', 'с вами поделились', 'compartilhada com você', 'mit dir geteilt')}</span><Button variant="plain" onClick={() => tree.forget(x.id)}>{T('Forget', 'Olvidar', 'Забыть', 'Esquecer', 'Vergessen')}</Button></li>)}</ul>
+      <p className="text-[0.92rem] text-soft">{T('Forgetting only removes it from this list. If it\'s yours and you didn\'t save the owner link, you won\'t be able to change it.', 'Olvidar solo lo saca de esta lista. Si es tuyo y no guardaste el enlace de dueño, después no vas a poder cambiarlo.', 'Древо исчезнет только из этого списка. Если оно ваше и вы не сохранили ссылку хозяина, изменить его потом не получится.', 'Esquecer só a tira desta lista. Se for sua e você não guardou o link de dono, não vai mais poder mudá-la.', 'Vergessen entfernt ihn nur aus dieser Liste. Wenn es deiner ist und du den Besitzer-Link nicht gespeichert hast, kannst du ihn danach nicht mehr ändern.')}</p>
     </div>
   );
 }

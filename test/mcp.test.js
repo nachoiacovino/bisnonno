@@ -181,3 +181,17 @@ test('correcting an event leaves the ones without a date where they were', () =>
   saveEvent(f, { id: first.id, date: '1939', text: 'On page 3', sources: [src.id] });
   assert.deepEqual(f.data.people[p.id].life.map((e) => e.what), ['A notice in the paper', 'Moved to the coast']);
 });
+
+test('translations go in by key, and never lose a year', () => {
+  const f = new Family(folder()), bea = f.addSource({ kind: 'memory', title: 'Bea', says: 'bread', told_by: 'Bea' }).id, story = saveWords(f, { what: 'story', title: 'Bread', text: 'Rosa baked in 1910.', sources: [bea] }), rosa = f.savePerson({ name: 'Rosa Prova', birth: { date: '1881' } }), here = new Map([['k', 'Rosa baked in 1910.'], ['b', 'Bread']]);
+  assert.throws(() => translate(f, 'de', [{ key: 'k', to: 'Rosa buk 1901.' }], here), /says 1910/);
+  assert.throws(() => translate(f, 'de', [{ key: 'gone', to: 'x' }], here), /no key|has the key gone/);
+  assert.throws(() => translate(f, 'de', [{ key: 'k' }], here), /how .* is in German/);
+  assert.throws(() => translate(f, 'xx', [{ key: 'k', to: 'x' }], here), /en, es, ru, pt, de/);
+  translate(f, 'de', [{ key: 'k', to: 'Rosa buk 1910.' }, { key: 'b', same: true }], here);
+  assert.deepEqual(f.data.said.de, { 'Rosa baked in 1910.': 'Rosa buk 1910.', Bread: 'Bread' });
+  // It comes back from a file in the new languages too.
+  assert.equal(fromGedcom(Buffer.from(`${toGedcom(f.data).replace(/0 TRLR\s*$/, '')}0 _SAID pt\n1 FROM Bread\n1 TO Pão\n0 TRLR`)).data.said?.pt?.Bread, 'Pão');
+  translate(f, 'de', [{ from: 'Bread', to: '' }]);
+  assert.ok(!('Bread' in f.data.said.de) && story.text === 'Rosa baked in 1910.' && rosa);
+});

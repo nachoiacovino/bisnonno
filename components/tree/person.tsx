@@ -23,21 +23,21 @@ const Quoted = ({ children, className }: { children: ReactNode; className?: stri
 export function Proof({ e, p, block = false }: { e?: Happening; p: Person; block?: boolean }) {
   const { family, title } = useTree(), on = p.living ? undefined : standing(e, p, family.sources);
   if (on === undefined || on === 'person') return null;
-  if (on === null || on === 'file') return <Badge variant="none">{on ? T('Not checked', 'Sin comprobar', 'Не проверено') : T('No source yet', 'Todavía sin fuente', 'Пока без источника')}</Badge>;
+  if (on === null || on === 'file') return <Badge variant="none">{on ? T('Not checked', 'Sin comprobar', 'Не проверено', 'Não conferido', 'Nicht geprüft') : T('No source yet', 'Todavía sin fuente', 'Пока без источника', 'Ainda sem fonte', 'Noch keine Quelle')}</Badge>;
   return <Quoted className={cn(block && 'block')}>{(e?.sources ?? []).map((id) => family.sources[id]).filter(Boolean).map((s) => (s.told_by ? `${title(s)} (${s.told_by})` : title(s))).join(' · ')}</Quoted>;
 }
 /** Where a text comes from, or that nothing says it. */
 export function From({ sources: ids, title }: { sources?: string[]; title: (s: Source) => string }) {
   const { family } = useTree();
-  return <p className="mt-3"><Quoted>{best(ids, family.sources) ? `${T('From', 'De', 'Источник')}: ${(ids ?? []).map((id) => family.sources[id]).filter(Boolean).map(title).join(' · ')}` : T('No source yet', 'Todavía sin fuente', 'Пока без источника')}</Quoted></p>;
+  return <p className="mt-3"><Quoted>{best(ids, family.sources) ? `${T('From', 'De', 'Источник', 'De', 'Aus')}: ${(ids ?? []).map((id) => family.sources[id]).filter(Boolean).map(title).join(' · ')}` : T('No source yet', 'Todavía sin fuente', 'Пока без источника', 'Ainda sem fonte', 'Noch keine Quelle')}</Quoted></p>;
 }
 
 export function Fact({ label, e, p }: { label: string; e?: Happening; p: Person }) {
   if (!e?.date && !e?.place) return null;
   return <p className="mb-1"><b className="font-semibold">{label}</b> {[when(e.date, lang), e.place].filter(Boolean).join(', ')} <Proof e={e} p={p} block /></p>;
 }
-export const Born = ({ p }: { p: Person }) => <Fact label={p.birth?.what ? word(p.birth.what, lang) ?? '' : T('Born', 'Nació', 'Рождение:')} e={p.birth} p={p} />;
-export const Died = ({ p }: { p: Person }) => <Fact label={p.death?.what ? word(p.death.what, lang) ?? '' : T('Died', 'Murió', 'Смерть:')} e={p.death} p={p} />;
+export const Born = ({ p }: { p: Person }) => <Fact label={p.birth?.what ? word(p.birth.what, lang) ?? '' : T('Born', 'Nació', 'Рождение:', 'Nascimento', 'Geboren')} e={p.birth} p={p} />;
+export const Died = ({ p }: { p: Person }) => <Fact label={p.death?.what ? word(p.death.what, lang) ?? '' : T('Died', 'Murió', 'Смерть:', 'Morte', 'Gestorben')} e={p.death} p={p} />;
 
 const born = (p: Person) => year(p.birth?.date) ?? 9999;
 const years = (p: Person) => { if (p.living) return ''; const [a, b] = [p.birth?.date, p.death?.date].map(yearText); return a || b ? `${a ?? '?'}–${b ?? ''}` : ''; };
@@ -73,7 +73,7 @@ export function Doubts({ p }: { p: Person }) {
   const { family } = useTree();
   if (p.living) return null;
   const all = doubts(p as never, undefined, family.links.filter((l) => l.child === p.id && l.grade !== 'lead').map((l) => family.people[l.parent]).filter((x) => !x.living) as never) as string[];
-  return all.length > 0 && <div role="note" className="my-3 border-l-[3px] border-stamp py-0.5 pl-3"><b className="font-semibold">{T('Something doesn\'t fit here', 'Acá hay algo que no cierra', 'Здесь что-то не сходится')}</b>{all.map((x) => <p key={x} className="mt-0.5">{plain(x, lang)}</p>)}</div>;
+  return all.length > 0 && <div role="note" className="my-3 border-l-[3px] border-stamp py-0.5 pl-3"><b className="font-semibold">{T('Something doesn\'t fit here', 'Acá hay algo que no cierra', 'Здесь что-то не сходится', 'Há algo que não bate aqui', 'Hier passt etwas nicht')}</b>{all.map((x) => <p key={x} className="mt-0.5">{plain(x, lang)}</p>)}</div>;
 }
 
 export const PlaceName = ({ e }: { e: Happening }) => { const { family, place } = useTree(); return e.at && place && family.places?.[e.at] ? <Button variant="plain" size="sm" className="decoration-soft decoration-dotted underline-offset-4" onClick={() => place(e.at ?? '')}>{e.place}</Button> : e.place; };

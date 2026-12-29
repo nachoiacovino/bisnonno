@@ -13,7 +13,7 @@ export interface Message { role: 'user' | 'assistant'; text: string; pages?: str
 export interface Looked { type: 'search' | 'second'; place?: string; record?: string; years?: string; target?: string; read?: string; result: string; control?: string; child?: string; parent?: string; saw?: unknown; says?: string }
 export interface Account { mode?: 'plan' | 'key' | null; email?: string; planRefused?: boolean; welcomed?: boolean; model?: string; counted?: boolean; mailed?: boolean }
 /** The family's link, as the account keeps it. */
-export interface FamilyLink { id: string; key: string; owner: string; title: string; lang?: string; pics?: Record<string, string>; version?: number; whole?: boolean }
+export interface FamilyLink { id: string; key: string; owner: string; title: string; /** The app's, when they made it. */ lang?: string; /** What the link opens in. */ reads?: string; pics?: Record<string, string>; version?: number; whole?: boolean }
 export interface Kept { demo?: boolean; folder?: string; account: Account; busy: boolean; family: Family; chat: Message[]; log: Looked[]; share?: FamilyLink | null; version?: number; agents?: number }
 export type Tab = 'chat' | 'tree' | 'map' | 'time' | 'pictures' | 'stories' | 'todo' | 'log' | 'family';
 export type Code = Error & { code?: string };

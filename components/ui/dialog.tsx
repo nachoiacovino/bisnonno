@@ -28,7 +28,7 @@ function DialogContent({ className, size, children, ...props }: Omit<React.Compo
       <DialogPrimitive.DialogBackdrop className={cn('fixed inset-0', size === 'look' ? 'bg-(--veil-deep)' : 'bg-(--veil)')} />
       <DialogPrimitive.DialogContent className={cn(contentVariants({ size }), className)} {...props}>
         <div className={cn('flex-none', size === 'look' ? 'grid grid-cols-[minmax(0,1.5fr)_minmax(18rem,1fr)] phone:grid-cols-[minmax(0,1fr)]' : 'p-6')}>{children}</div>
-        <div className="sticky top-0 z-10 order-first h-0 flex-none"><DialogClose aria-label={T('Close', 'Cerrar', 'Закрыть')} className={cn(buttonVariants({ variant: 'icon' }), 'absolute top-3 right-3 bg-popover')}>×</DialogClose></div>
+        <div className="sticky top-0 z-10 order-first h-0 flex-none"><DialogClose aria-label={T('Close', 'Cerrar', 'Закрыть', 'Fechar', 'Schließen')} className={cn(buttonVariants({ variant: 'icon' }), 'absolute top-3 right-3 bg-popover')}>×</DialogClose></div>
       </DialogPrimitive.DialogContent>
     </>
   );

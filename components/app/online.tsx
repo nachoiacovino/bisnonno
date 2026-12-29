@@ -1,10 +1,10 @@
 'use client';
 
 // The app on the website: coming in with Google, seeing what an agent changed far away, and the family's link and comments.
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { DialogFooter, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import { Input, NativeSelect } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Names, Small } from '@/components/tree';
 import { AllTalk, type Speaker, TalkAbout } from '@/components/tree/talk';
@@ -14,7 +14,9 @@ import { asUrl, bytes, mem, saveAs, shrink } from '@/lib/browser';
 import { REPO } from '@/lib/config';
 import { unzip } from '@/lib/import.js';
 import { whoIs } from '@/lib/people';
-import { lang, T } from '@/lib/say';
+import { isLang } from '@/lib/langs.js';
+import { howMuch, toSay } from '@/lib/said.js';
+import { count, inApp as T, lang, LANGS } from '@/lib/say';
 import { createStore, useStore } from '@/lib/store';
 import { inside as cameIn, threads } from '@/lib/talk.js';
 import type { Family, Lang, Note, Person } from '@/lib/types';
@@ -31,8 +33,9 @@ import { answered, api, app, type FamilyLink, type Heard, heard, type Host, kept
 
 const t = online as NonNullable<typeof online>;
 const open = (s: { id: string; key: string; owner?: string }) => new Vault({ owner: undefined, ...s }) as unknown as Shared;
-/** The link opens in the language of the family, when somebody chose one. */
-const linkTo = (s: FamilyLink, more?: { owner: boolean }) => open(s).link(location.origin + (PAGES[s.lang as Lang] ?? PAGES[lang]), more);
+/** The link opens in the language of the family, when somebody chose one. The app stays in the one of whoever keeps the tree. */
+const readsIn = (s: FamilyLink) => [s.reads, s.lang].find(isLang) ?? lang;
+const linkTo = (s: FamilyLink, more?: { owner: boolean }) => open(s).link(location.origin + PAGES[readsIn(s)], more);
 // No dots: the site sends anything that looks like a file somewhere else.
 export const at = (path: string) => { const [p, q] = path.split('?'); return `/api/app/${p.replace(/^\/(api\/)?/, '').replace('.', '-')}/${q ? `?${q}` : ''}`; };
 const failed = () => T('It didn\'t work. Try again in a minute.', 'No funcionó. Probá en un minuto.', 'Не получилось. Попробуйте через минуту.');
@@ -101,7 +104,7 @@ async function publish(share: FamilyLink, sure = false) {
   const there = (await family.open()).value, s = kept(), pics: Record<string, string> = {};
   // A file put in the link by hand may have more than the account. That one stays until somebody brings it here.
   if (apart(there, share) && !sure) return keep({ ...share, version: s.version });
-  const { data, todo } = forFamily(s.family as never, { whole: share.whole, log: s.log } as never) as unknown as { data: Family; todo: { key: string; page: string; size: number; put: (name: string) => void }[] };
+  const { data, todo } = forFamily(s.family as never, { whole: share.whole, log: s.log, title: share.title } as never) as unknown as { data: Family; todo: { key: string; page: string; size: number; put: (name: string) => void }[] };
   const to = family, left = [...todo], up = standing(there, share) as Record<string, string>;
   await Promise.all([1, 2, 3, 4].map(async () => { for (let x; (x = left.shift());) try { x.put(pics[x.key] = up[x.key] ?? await again(async () => to.addPicture(await picture(x.page, x.size)))); } catch (e) { if ((e as { status?: number }).status !== undefined) { left.length = 0; throw e; } console.error(e); } }));
   await family.replace({ title: share.title, data: settle(data) as Family, account: true });
@@ -183,6 +186,30 @@ function Share({ close }: { close: () => void }) {
     </>
   );
 }
+/** The link, in the language of whoever gets it, and what they would still read in another one. */
+function Reads({ share }: { share: FamilyLink }) {
+  const s = useStore(app, (x) => x.s), [to, setTo] = useState<Lang>(readsIn(share)), [said, setSaid] = useState(''), tree = s?.family, log = s?.log;
+  const texts = useMemo(() => (tree ? toSay(forFamily(tree as never, { whole: share.whole, log, title: share.title } as never).data) : []), [tree, log, share.whole, share.title]);
+  const { ready, of } = howMuch(texts, to), left = of - ready, name = new Intl.DisplayNames([lang], { type: 'language' }).of(to) ?? LANGS[to];
+  const pick = async (l: Lang) => { setTo(l); setSaid(''); try { await keep({ ...(kept().share ?? share), reads: l }); } catch (e) { console.error(e); setSaid(failed()); } };
+  return (
+    <>
+      <Copy key={to} value={linkTo({ ...share, reads: to })} />
+      <p className="mt-2 flex items-center gap-3"><Label htmlFor="sh-l" className="flex-none">{T('They read it in', 'Lo leen en', 'На каком языке')}</Label><NativeSelect id="sh-l" value={to} onChange={(e) => void pick(e.currentTarget.value as Lang)}>{Object.entries(LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</NativeSelect></p>
+      <Small role="alert" className="mt-1">{said}</Small>
+      {/* With nothing translated into the language of the app, the tree is most likely written in it. */}
+      {left > 0 && (ready > 0 || to !== lang) && (
+        <div className="mt-3 bg-ground px-3.5 py-3">
+          <p>{ready ? T(`${count(left)} of your ${count(of)} texts aren't in ${name} yet. Your family reads those as you have them.`, `${count(left)} de tus ${count(of)} textos todavía no están en ${name}. Tu familia los lee como los tenés.`, `Ещё не переведено текстов: ${count(left)} из ${count(of)} (${name}). Семья увидит их так, как они записаны у вас.`)
+            : T(`The page speaks ${name}, but your notes, stories and documents aren't translated yet. Your family reads them as you have them.`, `La página habla ${name}, pero tus notas, historias y documentos todavía no están traducidos. Tu familia los lee como los tenés.`, `Сама страница переведена (${name}), а ваши заметки, истории и документы пока нет. Семья увидит их так, как они записаны у вас.`)}</p>
+          <p className="mt-2">{s?.agents ? T('Your AI can translate them. Tell it:', 'Tu IA puede traducirlos. Decile:', 'Ваш ИИ может их перевести. Напишите ему:') : T('Connect your AI under "Your agent" and it can translate them. Tell it:', 'Conectá tu IA en "Tu agente" y puede traducirlos. Decile:', 'Подключите свой ИИ в разделе «Ваш агент», и он сможет их перевести. Напишите ему:')}</p>
+          <Code text={T(`Translate everything my family can't read yet in my Bisnonno tree into ${name}.`, `Traducí al ${name} todo lo que mi familia todavía no puede leer en mi árbol de Bisnonno.`, `Переведи всё, что моя семья пока не может прочитать в моём древе в Bisnonno. Язык: ${name}.`)} />
+        </div>
+      )}
+      {of > 0 && !left && <Small className="mt-2">{T(`Everything you wrote is in ${name}.`, `Todo lo que escribiste está en ${name}.`, `Всё, что вы написали, переведено (${name}).`)}</Small>}
+    </>
+  );
+}
 type Offer = 'gather' | 'whole';
 function Links({ close }: { close: () => void }) {
   const share = useStore(app, (x) => x.s?.share), [offer, setOffer] = useState<Offer | null>(null), [said, setSaid] = useState(''), [busy, setBusy] = useState(false);
@@ -194,7 +221,7 @@ function Links({ close }: { close: () => void }) {
     <>
       <DialogTitle>{t.shared}</DialogTitle>
       <p className="mt-3">{T('Send this to your family. What they write shows up under "Family", and we email you.', 'Mandale esto a tu familia. Lo que escriban aparece en "Familia", y te avisamos por email.', 'Отправьте это семье. То, что они напишут, появится в разделе «Семья», и мы сообщим вам по почте.')}</p>
-      <Copy value={linkTo(share)} />
+      <Reads share={share} />
       <Small className="mt-3">{T('Whoever gets it can pass it on.', 'Quien lo recibe lo puede reenviar.', 'Тот, кто её получит, может переслать её дальше.')}</Small>
       {offer && (
         <div className="mt-4">

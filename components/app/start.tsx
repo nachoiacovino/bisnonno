@@ -7,7 +7,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Small, Web } from '@/components/tree';
 import { counted, mem } from '@/lib/browser';
 import { programPath } from '@/lib/i18n';
-import { lang, T } from '@/lib/say';
+import { inApp as T, lang } from '@/lib/say';
 import { useStore } from '@/lib/store';
 import { Bring } from './chat';
 import { app, t } from './state';

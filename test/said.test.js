@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fromGedcom } from '../lib/import.js';
-import { inTongue, onlySaid } from '../lib/said.js';
+import { howMuch, inTongue, onlySaid, toSay } from '../lib/said.js';
 import { timeline, together } from '../lib/time.js';
 
 const file = `0 HEAD
@@ -86,4 +86,25 @@ test('what happened to two people is one thing', () => {
   assert.deepEqual(said, [['BIRT', 1], ['MARR', 2], ['Bautizaron a un hijo', 2]]);
   const [pia, nino] = Object.values(data.people);
   assert.equal(together(data, [{ person: pia, event: { what: 'BIRT', date: '1870' } }, { person: nino, event: { what: 'BIRT', date: '1870' } }]).length, 2, 'two births the same day are two births');
+});
+
+test('what is left to translate is what somebody wrote, and nothing the page says by itself', () => {
+  const tree = {
+    title: 'The Provas', root: 'p1', sources: { s1: { id: 's1', kind: 'file', title: 'tree.ged', says: 'Imported on 2026-12-28. Nobody has checked it here.' }, s2: { id: 's2', kind: 'memory', title: 'Aunt Bea', says: 'She baked', told_by: 'Bea, her niece' } },
+    people: {
+      p1: { id: 'p1', name: 'Luna Viva', living: true, notes: 'A secret', sources: [] },
+      p2: { id: 'p2', name: 'Rosa Prova', notes: 'Also: Rosina.\nWork: baker.', birth: { date: 'about 1880', place: 'Montefinto' }, death: { date: 'one Easter' }, life: [{ what: 'MARR', date: '1905' }, { what: 'Opened a bakery', date: '1910', text: '1910' }], sources: [] },
+      p3: { id: 'p3', name: 'Ugo Prova', sources: [] },
+    },
+    links: [{ child: 'p1', parent: 'p2', grade: 'probable', why: 'Nobody reads this', sources: [] }, { child: 'p2', parent: 'p3', grade: 'lead', why: 'The same surname', sources: [] }, { child: 'p3', parent: 'p2', grade: 'lead', why: 'It was in your file. The death is before the birth.', sources: [] }],
+    stories: [{ title: 'Bread', text: 'Rosa baked in 1910.' }], said: { de: { Bread: 'Brot', 'She baked': 'Sie buk' } },
+  };
+  const list = toSay(tree);
+  assert.deepEqual(list.map((x) => x.from).sort(), ['Aunt Bea', 'Bea, her niece', 'Bread', 'Montefinto', 'Opened a bakery', 'Rosa baked in 1910.', 'She baked', 'The Provas', 'The same surname', 'Work: baker.', 'one Easter']);
+  assert.deepEqual([howMuch(list, 'de'), howMuch(list, 'pt')], [{ ready: 2, of: 11 }, { ready: 0, of: 11 }]);
+  assert.deepEqual(list.find((x) => x.from === 'The same surname').of, 'Ugo Prova > Rosa Prova');
+  // Once everything on the list is done, nothing of the original is left on the page.
+  const full = { ...tree, said: { de: Object.fromEntries(list.map((x) => [x.from, `DE ${x.from}`])) } }, de = inTongue(full, 'de');
+  assert.equal(howMuch(toSay(full), 'de').ready, 11);
+  assert.deepEqual([de.title, de.people.p2.notes, de.people.p2.death.date, de.people.p2.birth.date, de.people.p2.life[0].what, de.links[1].why, de.sources.s2.told_by], ['DE The Provas', 'Also: Rosina.\nDE Work: baker.', 'DE one Easter', 'about 1880', 'MARR', 'DE The same surname', 'DE Bea, her niece']);
 });

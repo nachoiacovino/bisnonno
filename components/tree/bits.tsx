@@ -17,10 +17,10 @@ export interface Seat { id: string | null; of?: string; g: number; slot: number;
 /** Who sits where in the drawing. */
 export const seatsOf = once((f: Family) => place(f as never) as Seat[]);
 
-export const GRADES = (g?: string) => ({ proven: T('Proven', 'Probado', 'Подтверждено'), family: T('The family knows', 'Lo sabe la familia', 'Знает семья'), probable: T('Probable', 'Probable', 'Вероятно'), lead: T('Not sure', 'Sin confirmar', 'Не подтверждено') } as Record<string, string>)[g ?? ''];
+export const GRADES = (g?: string) => ({ proven: T('Proven', 'Probado', 'Подтверждено', 'Provado', 'Belegt'), family: T('The family knows', 'Lo sabe la familia', 'Знает семья', 'A família sabe', 'Die Familie weiß es'), probable: T('Probable', 'Probable', 'Вероятно', 'Provável', 'Wahrscheinlich'), lead: T('Not sure', 'Sin confirmar', 'Не подтверждено', 'Não confirmado', 'Nicht sicher') } as Record<string, string>)[g ?? ''];
 /** Something that isn't certain says so. */
 /** For the key under the tree: what a solid color means when the family knows some of it. */
-export const OR_FAMILY = () => T('A document, or the family knows', 'Un documento, o lo sabe la familia', 'Подтверждено или знает семья');
+export const OR_FAMILY = () => T('A document, or the family knows', 'Un documento, o lo sabe la familia', 'Подтверждено или знает семья', 'Um documento, ou a família sabe', 'Ein Dokument, oder die Familie weiß es');
 export const Unsure = ({ sure }: { sure?: string }) => (/^(probable|lead)$/.test(sure ?? '') ? <Badge variant={sure as Grade} className="ml-2">{GRADES(sure)}</Badge> : null);
 
 export function Web({ href, children, className }: { href?: string; children: ReactNode; className?: string }) {
@@ -36,7 +36,7 @@ export const Dot = ({ side, className }: { side?: number; className?: string }) 
 
 /** A in a list, B and C. */
 export function Names({ people, see, and = false, className }: { people: Person[]; see: (id: string) => void; and?: boolean; className?: string }) {
-  return people.map((p, i) => <Fragment key={p.id}>{i > 0 && (and && i === people.length - 1 ? ` ${T('and', 'y', 'и')} ` : ', ')}<Button variant="plain" size="sm" className={className} onClick={() => see(p.id)}>{p.name}</Button></Fragment>);
+  return people.map((p, i) => <Fragment key={p.id}>{i > 0 && (and && i === people.length - 1 ? ` ${T('and', 'y', 'и', 'e', 'und')} ` : ', ')}<Button variant="plain" size="sm" className={className} onClick={() => see(p.id)}>{p.name}</Button></Fragment>);
 }
 
 /** 1881–1950. Nothing for somebody alive: a label saying so reads grim. */
@@ -48,7 +48,7 @@ export function Partly<V>({ list, first = 100, more = 300, children }: { list: V
   return (
     <>
       {children(left > 0 ? list.slice(0, shown) : list)}
-      {left > 0 && <p><Button variant="plain" onClick={() => setShown(shown + more)}>{T(`${count(left)} more`, `${count(left)} más`, `Ещё ${count(left)}`)}</Button></p>}
+      {left > 0 && <p><Button variant="plain" onClick={() => setShown(shown + more)}>{T(`${count(left)} more`, `${count(left)} más`, `Ещё ${count(left)}`, `mais ${count(left)}`, `${count(left)} weitere`)}</Button></p>}
     </>
   );
 }
@@ -58,7 +58,7 @@ const searchable = once((f: Family) => Object.values(f.people).map((p) => [fold(
 export function Finder({ family, onPick, value = '', className }: { family: Family; onPick: (id: string) => void; value?: string; className?: string }) {
   const [text, setText] = useState(value), [open, setOpen] = useState(false), asked = useDeferredValue(text);
   const words = fold(asked).split(/\s+/).filter(Boolean), hits = open && words.length ? searchable(family).filter(([n]) => words.every((w) => n.includes(w))).slice(0, 40).map(([, p]) => p) : [];
-  const ask = T('Find somebody', 'Buscar a alguien', 'Найти человека'), nobody = T('Nobody with that name', 'Nadie con ese nombre', 'Никого с таким именем');
+  const ask = T('Find somebody', 'Buscar a alguien', 'Найти человека', 'Procurar alguém', 'Jemanden suchen'), nobody = T('Nobody with that name', 'Nadie con ese nombre', 'Никого с таким именем', 'Ninguém com esse nome', 'Niemand mit diesem Namen');
   // Nothing stays chosen here, so the same person can be chosen again. What was typed stays until somebody changes it.
   return (
     <div className={cn('relative', className)}>
@@ -67,7 +67,7 @@ export function Finder({ family, onPick, value = '', className }: { family: Fami
         onQueryChange={(to, { reason }) => { if (reason === 'input-change') setText(to); }}
         onOpenChange={(to, { reason }) => { if (reason !== 'trigger-press') setOpen(to); }}
         onValueChange={(id: string | null) => { if (!id) return; setText(family.people[id].name); setOpen(false); onPick(id); }}
-        announcement={(x) => (x.type === 'results' ? (x.count ? T(`${count(x.count)} people`, `${count(x.count)} personas`, `Найдено: ${count(x.count)}`) : nobody) : null)}
+        announcement={(x) => (x.type === 'results' ? (x.count ? T(`${count(x.count)} people`, `${count(x.count)} personas`, `Найдено: ${count(x.count)}`, `${count(x.count)} pessoas`, `${count(x.count)} Personen`) : nobody) : null)}
       >
         <ComboboxInput enterKeyHint="search" placeholder={ask} aria-label={ask} onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => { if (e.key === 'Enter' && !hits.length) { e.preventDefault(); setOpen(false); } }} />
         <ComboboxContent>
@@ -83,8 +83,8 @@ export function Finder({ family, onPick, value = '', className }: { family: Fami
 export function Zooms({ of, whole, className = 'absolute right-3 bottom-3' }: { of: RefObject<Zoomable | null>; whole: string; className?: string }) {
   return (
     <div className={cn('z-1 flex items-center divide-x divide-line border border-ink bg-sheet', className)}>
-      <Button variant="icon" size="sm" aria-label={T('Closer', 'Acercar', 'Ближе')} onClick={() => of.current?.zoom(0.6)}>+</Button>
-      <Button variant="icon" size="sm" aria-label={T('Further', 'Alejar', 'Дальше')} onClick={() => of.current?.zoom(1.7)}>−</Button>
+      <Button variant="icon" size="sm" aria-label={T('Closer', 'Acercar', 'Ближе', 'Aproximar', 'Näher')} onClick={() => of.current?.zoom(0.6)}>+</Button>
+      <Button variant="icon" size="sm" aria-label={T('Further', 'Alejar', 'Дальше', 'Afastar', 'Weiter weg')} onClick={() => of.current?.zoom(1.7)}>−</Button>
       <Button variant="name" className="min-h-[2.6rem] px-3 text-[0.92rem]" onClick={() => of.current?.whole()}>{whole}</Button>
     </div>
   );
@@ -98,10 +98,10 @@ export function Legend({ family, others = false, className }: { family: Family; 
   return (
     <Keys className={className}>
       {seatsOf(family).map((s) => s.g === 2 && s.id && <li key={s.slot} className="flex items-center"><Dot side={s.slot} />{family.people[s.id].name.replace(/ \(.*/, '').split(' ').at(-1)}</li>)}
-      {others && <li className="flex items-center"><Dot />{T('Other branches', 'Otras ramas', 'Другие ветви')}</li>}
+      {others && <li className="flex items-center"><Dot />{T('Other branches', 'Otras ramas', 'Другие ветви', 'Outros ramos', 'Andere Zweige')}</li>}
     </Keys>
   );
 }
 
 /** The way out of what opens at the side. It stays in the corner while the rest moves. */
-export const Close = ({ onClick }: { onClick: () => void }) => <div className="sticky top-0 z-3 h-0"><Button variant="icon" aria-label={T('Close', 'Cerrar', 'Закрыть')} onClick={onClick} className="absolute -top-2 -right-2 bg-sheet">×</Button></div>;
+export const Close = ({ onClick }: { onClick: () => void }) => <div className="sticky top-0 z-3 h-0"><Button variant="icon" aria-label={T('Close', 'Cerrar', 'Закрыть', 'Fechar', 'Schließen')} onClick={onClick} className="absolute -top-2 -right-2 bg-sheet">×</Button></div>;

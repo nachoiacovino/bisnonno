@@ -1,6 +1,6 @@
 import type { Family, Lang, NewNote, Note } from './types';
 
-export const PAGES: Record<Lang, string> = { en: '/tree/', es: '/es/arbol/', ru: '/ru/drevo/' };
+export const PAGES: Record<Lang, string> = { en: '/tree/', es: '/es/arbol/', ru: '/ru/drevo/', pt: '/pt/arvore/', de: '/de/stammbaum/' };
 
 /** A shared tree, opened. lib/vault.js does the locking. */
 export interface Shared {

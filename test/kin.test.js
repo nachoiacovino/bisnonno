@@ -35,6 +35,9 @@ test('aunts, cousins and their children', () => {
   assert.deepEqual(says('secondcousinson'), ['son of your second cousin', 'hijo de tu prima segunda', 'сын вашей троюродной сестры']);
   // The same two people, from the other side.
   assert.equal(relation(family, 'cousin', 'me', 'es'), 'tu primo');
+  assert.deepEqual(['pt', 'de'].map((l) => relation(family, 'cousin', 'me', l)), ['seu primo', 'dein Cousin']);
+  assert.deepEqual(['pt', 'de'].map((l) => relation(family, 'me', 'otherdad', l)), ['marido da sua tia', 'Ehemann deiner Tante']);
+  assert.deepEqual(['pt', 'de'].map((l) => relation(family, 'me', 'me', l)), ['você', 'du']);
   assert.equal(relation(family, 'Cousinkid', 'grandpa', 'es'), 'tu bisabuelo');
 });
 

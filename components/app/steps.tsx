@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Small, Web } from '@/components/tree';
 import { CopyButton } from '@/components/windows';
-import { T } from '@/lib/say';
+import { inApp as T } from '@/lib/say';
 import { useStore } from '@/lib/store';
 import { app } from './state';
 

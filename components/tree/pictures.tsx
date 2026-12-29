@@ -17,11 +17,11 @@ import { From } from './person';
 
 /** Said on every picture, so nobody takes a stranger for their grandfather. */
 const SURE: [Picture['sure'], Said | null, Said][] = [
-  ['proven', ['Our family', 'Nuestra familia', 'Наша семья'], ['Our people, and papers that name them.', 'Nuestra gente, y papeles que la nombran.', 'Наши родные и документы, в которых они названы.']],
-  [undefined, null, ['Pictures', 'Fotos', 'Снимки']],
-  ['probable', ['Maybe family', 'Quizás familia', 'Возможно, родня'], ['Much of it fits, but no paper proves it yet.', 'Muchas cosas coinciden, pero todavía ningún papel lo prueba.', 'Многое совпадает, но документа, который это доказывает, пока нет.']],
-  ['lead', ['Not proven to be family', 'Sin pruebas de que sea familia', 'Родство не доказано'], ['They share a surname or a village with us. Most likely they are somebody else\'s family.', 'Comparten con nosotros un apellido o un pueblo. Lo más probable es que sean de otra familia.', 'У этих людей та же фамилия или то же село. Скорее всего, это чужая семья.']],
-  ['context', ['Not family: a place or a time', 'No es familia: un lugar o una época', 'Не семья: место и время'], ['How the places where our family lived looked. Nobody here is a relative of ours, as far as we know.', 'Cómo eran los lugares donde vivió la familia. Hasta donde sabemos, nadie acá es pariente.', 'Так выглядели места, где жила семья. Наших родных на этих снимках, насколько мы знаем, нет.']],
+  ['proven', ['Our family', 'Nuestra familia', 'Наша семья', 'Nossa família', 'Unsere Familie'], ['Our people, and papers that name them.', 'Nuestra gente, y papeles que la nombran.', 'Наши родные и документы, в которых они названы.', 'Nossa gente, e papéis que a mencionam.', 'Unsere Leute und Papiere, die sie nennen.']],
+  [undefined, null, ['Pictures', 'Fotos', 'Снимки', 'Fotos', 'Bilder']],
+  ['probable', ['Maybe family', 'Quizás familia', 'Возможно, родня', 'Talvez família', 'Vielleicht Familie'], ['Much of it fits, but no paper proves it yet.', 'Muchas cosas coinciden, pero todavía ningún papel lo prueba.', 'Многое совпадает, но документа, который это доказывает, пока нет.', 'Muita coisa coincide, mas nenhum papel prova ainda.', 'Vieles passt, aber noch belegt es kein Papier.']],
+  ['lead', ['Not proven to be family', 'Sin pruebas de que sea familia', 'Родство не доказано', 'Sem prova de que seja família', 'Nicht als Familie belegt'], ['They share a surname or a village with us. Most likely they are somebody else\'s family.', 'Comparten con nosotros un apellido o un pueblo. Lo más probable es que sean de otra familia.', 'У этих людей та же фамилия или то же село. Скорее всего, это чужая семья.', 'Têm o mesmo sobrenome ou a mesma aldeia que nós. O mais provável é que sejam de outra família.', 'Sie teilen mit uns einen Nachnamen oder ein Dorf. Wahrscheinlich gehören sie zu einer anderen Familie.']],
+  ['context', ['Not family: a place or a time', 'No es familia: un lugar o una época', 'Не семья: место и время', 'Não é família: um lugar ou uma época', 'Nicht Familie: ein Ort oder eine Zeit'], ['How the places where our family lived looked. Nobody here is a relative of ours, as far as we know.', 'Cómo eran los lugares donde vivió la familia. Hasta donde sabemos, nadie acá es pariente.', 'Так выглядели места, где жила семья. Наших родных на этих снимках, насколько мы знаем, нет.', 'Como eram os lugares onde a família morou. Até onde sabemos, ninguém aqui é nosso parente.', 'So sahen die Orte aus, an denen unsere Familie lebte. Soweit wir wissen, ist hier niemand mit uns verwandt.']],
 ];
 
 const peopleOf = (f: Family, p: Picture) => [...new Set(p.people.map((k) => whoIs(f, k)).filter((x) => x !== undefined))];
@@ -48,7 +48,7 @@ export function Pic({ p, className, ...rest }: { p: Picture } & ComponentProps<'
     near.observe(img);
     return () => near.disconnect();
   }, [open, p]);
-  return <img ref={wait} src={src} alt={lost ? T('This picture didn\'t open', 'Esta foto no se abrió', 'Снимок не открылся') : p.title ?? ''} className={cn(!src && !lost && 'opacity-0', lost && 'p-4 text-[0.9rem]', className)} {...rest} />;
+  return <img ref={wait} src={src} alt={lost ? T('This picture didn\'t open', 'Esta foto no se abrió', 'Снимок не открылся', 'Esta foto não abriu', 'Dieses Bild ließ sich nicht öffnen') : p.title ?? ''} className={cn(!src && !lost && 'opacity-0', lost && 'p-4 text-[0.9rem]', className)} {...rest} />;
 }
 
 const badge = (p: Picture) => SURE.find(([k]) => k && k === p.sure);
@@ -126,9 +126,9 @@ export function Look({ list, i, turn, close, children }: { list: Picture[]; i: n
       <DialogContent size="look" initialFocus="content" onKeyDown={(e) => { if (e.key === 'ArrowLeft' && list[i - 1]) turn(i - 1); if (e.key === 'ArrowRight' && list[i + 1]) turn(i + 1); }}>
         <LookAt key={`${i} ${p.title}`} p={p} arrows={list.length > 1 && (
           <div className="mb-2.5 flex min-h-[2.6rem] items-center gap-4 pr-12">
-            {list[i - 1] && <Button variant="icon" size="sm" className="border border-ink" aria-label={T('Previous', 'Anterior', 'Предыдущий')} onClick={() => turn(i - 1)}>‹</Button>}
+            {list[i - 1] && <Button variant="icon" size="sm" className="border border-ink" aria-label={T('Previous', 'Anterior', 'Предыдущий', 'Anterior', 'Zurück')} onClick={() => turn(i - 1)}>‹</Button>}
             <span className="text-[0.92rem] text-soft">{i + 1} / {list.length}</span>
-            {list[i + 1] && <Button variant="icon" size="sm" className="border border-ink" aria-label={T('Next', 'Siguiente', 'Следующий')} onClick={() => turn(i + 1)}>›</Button>}
+            {list[i + 1] && <Button variant="icon" size="sm" className="border border-ink" aria-label={T('Next', 'Siguiente', 'Следующий', 'Próxima', 'Weiter')} onClick={() => turn(i + 1)}>›</Button>}
           </div>
         )}>{children}</LookAt>
       </DialogContent>
@@ -161,16 +161,16 @@ function LookAt({ p, arrows, children }: { p: Picture; arrows: ReactNode; childr
         <DialogTitle className={cn('mt-2', !arrows && 'pr-12')}>{p.title}</DialogTitle>
         {marks.length > 0 && (
           <>
-            <h3 className="mt-5 text-[1.3rem]">{T('Where it says it', 'Dónde lo dice', 'Где это написано')}</h3>
-            <Small className="mt-2">{T('Press a line to find it on the page.', 'Tocá un renglón para encontrarlo en la página.', 'Нажмите на строку, чтобы найти её на странице.')}</Small>
+            <h3 className="mt-5 text-[1.3rem]">{T('Where it says it', 'Dónde lo dice', 'Где это написано', 'Onde está escrito', 'Wo es steht')}</h3>
+            <Small className="mt-2">{T('Press a line to find it on the page.', 'Tocá un renglón para encontrarlo en la página.', 'Нажмите на строку, чтобы найти её на странице.', 'Toque em uma linha para achá-la na página.', 'Tippe eine Zeile an, um sie auf der Seite zu finden.')}</Small>
             <ol className="mt-2">{marks.map((m, n) => <li key={n} className="border-t"><Button variant="name" aria-current={page.on === n} onClick={() => page.point(n)} className="flex min-h-11 w-full items-baseline gap-3 py-2 aria-current:text-stamp"><i className="min-w-[1.35rem] flex-none bg-seal text-center text-[0.8rem] leading-[1.35rem] text-white not-italic">{n + 1}</i>{m.text}</Button></li>)}</ol>
           </>
         )}
         {(p.date || p.place) && <Small className="mt-3">{[when(p.date, lang), p.place].filter(Boolean).join(' · ')}</Small>}
         {p.text && <Lines className="mt-3">{p.text}</Lines>}
-        {people.length > 0 && <p className="mt-3"><b className="font-semibold">{T('In the tree: ', 'En el árbol: ', 'В древе: ')}</b><Names people={people} see={see} /></p>}
-        {p.at && family.places?.[p.at] && place && <p className="mt-3"><Button variant="plain" onClick={() => place(p.at ?? '')}>{T('See it on the map', 'Verlo en el mapa', 'Показать на карте')}</Button></p>}
-        {(p.credit || p.url) && <Small className="mt-3">{T('From: ', 'De: ', 'Источник: ')}{p.url ? <Web href={p.url}>{p.credit ?? T('the page it comes from', 'la página de donde sale', 'страница снимка')}</Web> : p.credit}</Small>}
+        {people.length > 0 && <p className="mt-3"><b className="font-semibold">{T('In the tree: ', 'En el árbol: ', 'В древе: ', 'Na árvore: ', 'Im Stammbaum: ')}</b><Names people={people} see={see} /></p>}
+        {p.at && family.places?.[p.at] && place && <p className="mt-3"><Button variant="plain" onClick={() => place(p.at ?? '')}>{T('See it on the map', 'Verlo en el mapa', 'Показать на карте', 'Ver no mapa', 'Auf der Karte ansehen')}</Button></p>}
+        {(p.credit || p.url) && <Small className="mt-3">{T('From: ', 'De: ', 'Источник: ', 'De: ', 'Aus: ')}{p.url ? <Web href={p.url}>{p.credit ?? T('the page it comes from', 'la página de donde sale', 'страница снимка', 'a página de onde vem', 'die Seite, von der es stammt')}</Web> : p.credit}</Small>}
         {sources.length > 0 && <From sources={p.sources} title={title} />}
         {children}
       </div>

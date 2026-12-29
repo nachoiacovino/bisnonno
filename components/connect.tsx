@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Small } from '@/components/tree/bits';
 import { useExternalSync } from '@/hooks/use-external-sync';
-import { sayIn, T } from '@/lib/say';
+import { inApp as T, sayIn } from '@/lib/say';
 import type { Lang } from '@/lib/types';
 import { lang as chosen } from '@/lib/words.js';
 

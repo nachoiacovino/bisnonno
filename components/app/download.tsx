@@ -2,7 +2,7 @@
 
 import { type ReactNode, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { T } from '@/lib/say';
+import { inApp as T } from '@/lib/say';
 
 /** Something to download that takes a moment, and says how it goes. */
 export function Download({ work, small = false, children }: { work: (tell: (x: string) => void) => Promise<void>; small?: boolean; children: ReactNode }) {

@@ -1,14 +1,22 @@
-// What the page says, in English, Spanish and Russian. A page speaks one language from start to end: changing it opens the page again.
-import type { Lang } from './types';
+// What the page says, in the languages of lib/langs.js. A page speaks one language from start to end: changing it opens the page again.
+import { at, LOCALE } from './langs.js';
+import type { AppLang, Lang } from './types';
+
+export { LANGS } from './langs.js';
 
 export let lang: Lang = 'en';
 export const sayIn = (l: Lang) => { lang = l; };
-export const LANGS = { en: 'English', es: 'Español', ru: 'Русский' } as const;
-export type Said = readonly [string, string, string];
+/** What the app can be read in. */
+export const APP_LANGS: Record<AppLang, string> = { en: 'English', es: 'Español', ru: 'Русский' };
+export type Said = readonly [string, string, string, string, string];
+export type AppSaid = readonly [string, string, string];
 
-export const tongue = () => (lang === 'es' ? 1 : lang === 'ru' ? 2 : 0);
-export const T = (en: string, es: string, ru: string) => (lang === 'es' ? es : lang === 'ru' ? ru : en);
-const locale = () => (lang === 'es' ? 'es-AR' : lang);
+export const tongue = () => at(lang);
+/** For whatever the family can see. */
+export const T = (...all: Said) => all[tongue()];
+/** For what only the app says. */
+export const inApp = (...all: AppSaid) => all[tongue()] ?? all[0];
+const locale = () => LOCALE[lang];
 export const count = (n: number) => new Intl.NumberFormat(locale()).format(n);
 /** Russian changes the word with the number. */
 export const some = (n: number, one: string, few: string, many: string) => ({ one, few } as Record<string, string>)[new Intl.PluralRules('ru').select(n)] ?? many;

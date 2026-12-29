@@ -9,7 +9,7 @@ import { Lines, Small, Web } from '@/components/tree';
 import { CopyButton } from '@/components/windows';
 import { gmail, mailto, whatsapp } from '@/lib/letter';
 import { when } from '@/lib/plain.js';
-import { lang, T } from '@/lib/say';
+import { inApp as T, lang } from '@/lib/say';
 import type { Task } from '@/lib/types';
 import { Rich } from './chat';
 import { api, go, host, t } from './state';

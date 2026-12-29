@@ -12,7 +12,7 @@ export function Chart({ family, picked, onPick, ref }: { family: Family; picked:
   const box = useRef<HTMLDivElement>(null), svg = useRef<SVGSVGElement & Zoomable>(null), pick = useEffectEvent((id: string) => onPick(id));
   useImperativeHandle(ref, () => ({ zoom: (k) => svg.current?.zoom(k), whole: () => svg.current?.whole() }), []);
   useExternalSync(() => {
-    const at = drawMap(family as never, { words: { map: T('Map', 'Mapa', 'Карта') }, tongue: tongue(), picked, onPick: (id: string) => pick(id) } as never) as unknown as SVGSVGElement & Zoomable;
+    const at = drawMap(family as never, { words: { map: T('Map', 'Mapa', 'Карта', 'Mapa', 'Karte') }, tongue: tongue(), picked, onPick: (id: string) => pick(id) } as never) as unknown as SVGSVGElement & Zoomable;
     svg.current = at;
     box.current?.replaceChildren(at);
   }, [family, picked], 'dom');

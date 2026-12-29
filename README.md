@@ -4,7 +4,7 @@ Find your ancestors with an AI that shows its work. It asks what your family rem
 
 ![An invented family in Bisnonno](docs/tree.png)
 
-*Bisnonno* is Italian for great-grandfather. It works for families from anywhere, in English, Spanish and Russian.
+*Bisnonno* is Italian for great-grandfather. It works for families from anywhere, in English, Spanish and Russian. The page you share with them also speaks Portuguese and German.
 
 This is an early version. Check what it tells you.
 
@@ -34,6 +34,10 @@ codex mcp add bisnonno -- node "$PWD/bin/bisnonno.js" --mcp
 
 - [The app](https://bisnonno.com/app/), for working on a tree with your own agent. *Your agent* has the steps for each one. There your tree is stored on our server, and no AI reads it unless you connect one.
 - [The page to share a tree](https://bisnonno.com/tree/), for showing your family one you already have. It also shows a map, pictures and stories when the file has them. It's encrypted in your browser, so we can't read it.
+
+## When your family reads another language
+
+Ask your agent to translate the tree before you share it. It sees which texts are still missing in Russian, Portuguese, German, Spanish or English, and saves each one next to the original. Then choose the language of the link you send: each relative can get their own.
 
 ## How it avoids fooling you
 
@@ -111,7 +115,7 @@ The other pages of bisnonno.com, such as its guides and its privacy page, are a 
 ## Good places to start
 
 - **[A family tree file that comes in wrong](https://github.com/nachoiacovino/bisnonno/issues/1).** Every program writes them a little differently. You can help without writing code, but don't post your real file: it has living people in it.
-- **[Another language](https://github.com/nachoiacovino/bisnonno/issues/2).** It speaks English, Spanish and Russian. Say which one you'd like before you start.
+- **[Another language](https://github.com/nachoiacovino/bisnonno/issues/2).** It speaks English, Spanish and Russian, and the shared page also Portuguese and German. Say which one you'd like before you start.
 - **[Claude and other models](https://github.com/nachoiacovino/bisnonno/issues/3).** The app on your computer only works with OpenAI for now.
 
 Do you know the archives of a country well? The guides about countries are by Stas Kulesh, so [send it there](https://github.com/sliday/genealogy-research) and more people get it. We bring them here from time to time.

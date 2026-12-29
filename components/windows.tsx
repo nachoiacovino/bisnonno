@@ -15,12 +15,12 @@ export function Windows() {
 }
 
 /** Something to copy, and a button that says it's done. */
-export function Copy({ value, label = T('Link', 'Enlace', 'Ссылка') }: { value: string; label?: string }) {
+export function Copy({ value, label = T('Link', 'Enlace', 'Ссылка', 'Link', 'Link') }: { value: string; label?: string }) {
   return <div className="mt-1.5 flex gap-2"><Input readOnly value={value} aria-label={label} onFocus={(e) => e.currentTarget.select()} /><CopyButton value={value} variant="default" /></div>;
 }
 export function CopyButton({ value, variant = 'plain', children }: { value: string; variant?: 'plain' | 'default'; children?: ReactNode }) {
   const [done, setDone] = useState(false);
-  return <Button variant={variant} onClick={() => { navigator.clipboard.writeText(value).then(() => setDone(true), () => setDone(false)); }}>{done ? T('Copied', 'Copiado', 'Скопировано') : children ?? T('Copy', 'Copiar', 'Скопировать')}</Button>;
+  return <Button variant={variant} onClick={() => { navigator.clipboard.writeText(value).then(() => setDone(true), () => setDone(false)); }}>{done ? T('Copied', 'Copiado', 'Скопировано', 'Copiado', 'Kopiert') : children ?? T('Copy', 'Copiar', 'Скопировать', 'Copiar', 'Kopieren')}</Button>;
 }
 
 /** Something that can't be undone asks once more, on the same button. work gives back what to say when it fails. */

@@ -1,5 +1,7 @@
 /** The family as it's kept, by lib/tree.js and lib/import.js. */
-export type Lang = 'en' | 'es' | 'ru';
+export type Lang = 'en' | 'es' | 'ru' | 'pt' | 'de';
+/** The app has no Portuguese or German. Only the family's page does. */
+export type AppLang = 'en' | 'es' | 'ru';
 export type Grade = 'proven' | 'probable' | 'lead';
 export interface Mark { at: [number, number, number, number]; text: string }
 export interface Happening { what?: string; date?: string; place?: string; at?: string; text?: string; sure?: string; sources?: string[]; with?: string; sort?: number; show?: boolean }
@@ -18,6 +20,8 @@ export interface Task {
   sent?: string;
 }
 export interface Family {
+  /** The name of the tree, in what the family sees. */
+  title?: string;
   version: number; root: string | null; next: number;
   people: Record<string, Person>; links: Link[]; sources: Record<string, Source>; tasks: Task[];
   pictures?: Picture[]; places?: Record<string, Place>; stories?: Told[]; questions?: Told[]; branches?: (Told & { people: string[] })[]; searched?: Told[]; said?: Record<string, Record<string, string>>;
