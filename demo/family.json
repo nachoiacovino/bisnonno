@@ -1,7 +1,7 @@
 {
   "version": 1,
   "root": "p1",
-  "next": 35,
+  "next": 90,
   "people": {
     "p1": {
       "id": "p1",
@@ -30,11 +30,16 @@
       "sex": "M",
       "birth": {
         "date": "1931-05-02",
-        "place": "Puerto Inventado"
+        "place": "Buenos Aires",
+        "at": "l45",
+        "sources": [
+          "s25"
+        ]
       },
       "death": {
         "date": "1998",
-        "place": "Puerto Inventado"
+        "place": "Buenos Aires",
+        "at": "l45"
       },
       "living": false,
       "sources": []
@@ -45,11 +50,13 @@
       "sex": "F",
       "birth": {
         "date": "1934",
-        "place": "Puerto Inventado"
+        "place": "Buenos Aires",
+        "at": "l45"
       },
       "death": {
         "date": "2011-08-19",
-        "place": "Puerto Inventado"
+        "place": "Buenos Aires",
+        "at": "l45"
       },
       "living": false,
       "sources": []
@@ -60,11 +67,13 @@
       "sex": "M",
       "birth": {
         "date": "1929",
-        "place": "Puerto Inventado"
+        "place": "Buenos Aires",
+        "at": "l45"
       },
       "death": {
         "date": "2003",
-        "place": "Puerto Inventado"
+        "place": "Buenos Aires",
+        "at": "l45"
       },
       "living": false,
       "sources": []
@@ -75,11 +84,13 @@
       "sex": "F",
       "birth": {
         "date": "1933-11-30",
-        "place": "Puerto Inventado"
+        "place": "Buenos Aires",
+        "at": "l45"
       },
       "death": {
         "date": "2015",
-        "place": "Puerto Inventado"
+        "place": "Buenos Aires",
+        "at": "l45"
       },
       "living": false,
       "sources": []
@@ -90,15 +101,55 @@
       "sex": "M",
       "birth": {
         "date": "1896-03-12",
-        "place": "Montefinto"
+        "place": "Montefinto",
+        "at": "l42",
+        "sources": [
+          "s28"
+        ]
       },
       "death": {
         "date": "1967",
-        "place": "Puerto Inventado"
+        "place": "Buenos Aires",
+        "at": "l45"
       },
       "living": false,
       "notes": "He was called Pascual after the move. Family story: he jumped ship. Nobody has a paper for that.",
-      "sources": []
+      "sources": [],
+      "life": [
+        {
+          "id": "e49",
+          "what": "MARR",
+          "date": "1922",
+          "place": "Montefinto",
+          "at": "l42",
+          "sources": [
+            "s29"
+          ],
+          "with": "p9"
+        },
+        {
+          "id": "e50",
+          "what": "EMIG",
+          "date": "1924",
+          "place": "Genoa",
+          "at": "l44",
+          "text": "On the Principessa Mafalda, to Buenos Aires.",
+          "sources": [
+            "s40"
+          ]
+        },
+        {
+          "id": "e51",
+          "what": "RESI",
+          "date": "1931",
+          "place": "Buenos Aires",
+          "at": "l45",
+          "text": "Their son Ernesto is born here.",
+          "sources": [
+            "s25"
+          ]
+        }
+      ]
     },
     "p9": {
       "id": "p9",
@@ -106,14 +157,51 @@
       "sex": "F",
       "birth": {
         "date": "1901",
-        "place": "Montefinto"
+        "place": "Montefinto",
+        "at": "l42"
       },
       "death": {
         "date": "1980-01-07",
-        "place": "Puerto Inventado"
+        "place": "Buenos Aires",
+        "at": "l45"
       },
       "living": false,
-      "sources": []
+      "sources": [],
+      "life": [
+        {
+          "id": "e52",
+          "what": "MARR",
+          "date": "1922",
+          "place": "Montefinto",
+          "at": "l42",
+          "sources": [
+            "s29"
+          ],
+          "with": "p8"
+        },
+        {
+          "id": "e53",
+          "what": "EMIG",
+          "date": "1924",
+          "place": "Genoa",
+          "at": "l44",
+          "text": "On the Principessa Mafalda, to Buenos Aires.",
+          "sources": [
+            "s40"
+          ]
+        },
+        {
+          "id": "e54",
+          "what": "RESI",
+          "date": "1931",
+          "place": "Buenos Aires",
+          "at": "l45",
+          "text": "Their son Ernesto is born here.",
+          "sources": [
+            "s25"
+          ]
+        }
+      ]
     },
     "p10": {
       "id": "p10",
@@ -121,14 +209,29 @@
       "sex": "M",
       "birth": {
         "date": "about 1899",
-        "place": "San Falso"
+        "place": "San Falso",
+        "at": "l43"
       },
       "death": {
         "date": "1959",
-        "place": "Puerto Inventado"
+        "place": "Buenos Aires",
+        "at": "l45"
       },
       "living": false,
-      "sources": []
+      "sources": [],
+      "life": [
+        {
+          "id": "e55",
+          "what": "MARR",
+          "date": "1926",
+          "place": "Buenos Aires",
+          "at": "l45",
+          "sources": [
+            "s26"
+          ],
+          "with": "p11"
+        }
+      ]
     },
     "p11": {
       "id": "p11",
@@ -139,20 +242,51 @@
       },
       "death": {
         "date": "1990",
-        "place": "Puerto Inventado"
+        "place": "Buenos Aires",
+        "at": "l45"
       },
       "living": false,
-      "sources": []
+      "sources": [],
+      "life": [
+        {
+          "id": "e56",
+          "what": "MARR",
+          "date": "1926",
+          "place": "Buenos Aires",
+          "at": "l45",
+          "sources": [
+            "s26"
+          ],
+          "with": "p10"
+        }
+      ]
     },
     "p12": {
       "id": "p12",
       "name": "Ramón Oyarzún",
       "sex": "M",
       "birth": {
-        "date": "1898"
+        "date": "1898",
+        "place": "Bilbao",
+        "at": "l46",
+        "sources": [
+          "s41"
+        ]
       },
       "living": false,
-      "sources": []
+      "sources": [],
+      "life": [
+        {
+          "id": "e57",
+          "what": "IMMI",
+          "date": "about 1920",
+          "place": "Buenos Aires",
+          "at": "l45",
+          "sources": [
+            "s41"
+          ]
+        }
+      ]
     },
     "p13": {
       "id": "p13",
@@ -160,14 +294,32 @@
       "sex": "M",
       "birth": {
         "date": "1866-10-21",
-        "place": "Montefinto"
+        "place": "Montefinto",
+        "at": "l42",
+        "sources": [
+          "s30"
+        ]
       },
       "death": {
         "date": "1911-02-03",
-        "place": "Montefinto"
+        "place": "Montefinto",
+        "at": "l42"
       },
       "living": false,
-      "sources": []
+      "sources": [],
+      "life": [
+        {
+          "id": "e58",
+          "what": "MARR",
+          "date": "1893",
+          "place": "Montefinto",
+          "at": "l42",
+          "sources": [
+            "s31"
+          ],
+          "with": "p14"
+        }
+      ]
     },
     "p14": {
       "id": "p14",
@@ -175,13 +327,28 @@
       "sex": "F",
       "birth": {
         "date": "1871",
-        "place": "Montefinto"
+        "place": "Montefinto",
+        "at": "l42"
       },
       "death": {
-        "place": "Montefinto"
+        "place": "Montefinto",
+        "at": "l42"
       },
       "living": false,
-      "sources": []
+      "sources": [],
+      "life": [
+        {
+          "id": "e59",
+          "what": "MARR",
+          "date": "1893",
+          "place": "Montefinto",
+          "at": "l42",
+          "sources": [
+            "s31"
+          ],
+          "with": "p13"
+        }
+      ]
     },
     "p15": {
       "id": "p15",
@@ -189,7 +356,8 @@
       "sex": "M",
       "birth": {
         "date": "about 1868",
-        "place": "Montefinto"
+        "place": "Montefinto",
+        "at": "l42"
       },
       "living": false,
       "sources": []
@@ -199,7 +367,8 @@
       "name": "Maria Ruggiero",
       "sex": "F",
       "birth": {
-        "place": "Montefinto"
+        "place": "Montefinto",
+        "at": "l42"
       },
       "living": false,
       "sources": []
@@ -210,11 +379,13 @@
       "sex": "M",
       "birth": {
         "date": "1835",
-        "place": "Montefinto"
+        "place": "Montefinto",
+        "at": "l42"
       },
       "death": {
         "date": "1889",
-        "place": "Montefinto"
+        "place": "Montefinto",
+        "at": "l42"
       },
       "living": false,
       "sources": []
@@ -225,7 +396,8 @@
       "sex": "F",
       "birth": {
         "date": "1840",
-        "place": "Montefinto"
+        "place": "Montefinto",
+        "at": "l42"
       },
       "living": false,
       "sources": []
@@ -236,7 +408,8 @@
       "sex": "M",
       "birth": {
         "date": "about 1845",
-        "place": "Montefinto"
+        "place": "Montefinto",
+        "at": "l42"
       },
       "living": false,
       "sources": []
@@ -247,7 +420,8 @@
       "sex": "M",
       "birth": {
         "date": "about 1804",
-        "place": "Montefinto"
+        "place": "Montefinto",
+        "at": "l42"
       },
       "living": false,
       "sources": []
@@ -257,7 +431,8 @@
       "name": "Angela Greco",
       "sex": "F",
       "birth": {
-        "place": "Montefinto"
+        "place": "Montefinto",
+        "at": "l42"
       },
       "living": false,
       "sources": []
@@ -268,7 +443,8 @@
       "sex": "M",
       "birth": {
         "date": "1799",
-        "place": "San Falso"
+        "place": "San Falso",
+        "at": "l43"
       },
       "living": false,
       "sources": []
@@ -491,16 +667,16 @@
     "s25": {
       "id": "s25",
       "kind": "record",
-      "title": "Birth of Ernesto Bianchetti, Puerto Inventado, 1931, act 212",
+      "title": "Birth of Ernesto Bianchetti, Buenos Aires, 1931, act 212",
       "says": "Ernesto, varón, hijo de Pascual Bianchetti, italiano, y de Rosa Colavolpe, italiana.",
-      "url": "https://archive.example/puerto-inventado/1931/212"
+      "url": "https://archive.example/buenos-aires/1931/212"
     },
     "s26": {
       "id": "s26",
       "kind": "record",
-      "title": "Marriage of Vicente Ferrante and Teresa Lombardi, Puerto Inventado, 1926",
+      "title": "Marriage of Vicente Ferrante and Teresa Lombardi, Buenos Aires, 1926",
       "says": "Vicente Ferrante, de veintisiete años, y Teresa Lombardi, de veintiuno.",
-      "url": "https://archive.example/puerto-inventado/1926/88"
+      "url": "https://archive.example/buenos-aires/1926/88"
     },
     "s27": {
       "id": "s27",
@@ -543,6 +719,20 @@
       "title": "Marriage file of Pasquale Bianchetti, Montefinto, 1862",
       "says": "Pasquale, figlio del fu Nicola e di Angela Greco.",
       "url": "https://archive.example/montefinto/1862/processetti/9"
+    },
+    "s40": {
+      "id": "s40",
+      "kind": "memory",
+      "title": "What Aunt Beatriz remembers of the trip",
+      "says": "They left from Genoa in 1924, on the Principessa Mafalda. Rosa was seasick the whole way and never got on a boat again.",
+      "told_by": "Aunt Beatriz, who heard it from Rosa"
+    },
+    "s41": {
+      "id": "s41",
+      "kind": "memory",
+      "title": "What Clara remembers of Ramón",
+      "says": "Grandpa Ramón was from Bilbao. He came to Buenos Aires around 1920, on his own.",
+      "told_by": "Clara"
     }
   },
   "tasks": [
@@ -559,6 +749,228 @@
       "title": "Look at the other Antonio of 1866",
       "details": "Open the births of Montefinto for 1866, act 81. We need to see who his parents were, so we know which Antonio is yours.",
       "url": "https://archive.example/montefinto/1866/81"
+    },
+    {
+      "id": "t35",
+      "kind": "letter",
+      "title": "Ask Montefinto for the birth of Filomena Serra",
+      "details": "Her marriage gives her father, and her mother's name is under a stain. Her birth, around 1871, should name them both.",
+      "message": "Buongiorno,\n\nsto ricostruendo la storia della mia famiglia, che viene da Montefinto. Vi chiedo, se possibile, una copia integrale dell'atto di nascita di questa persona:\n\nNome e cognome: Filomena Serra\nData di nascita: 1871 circa\nPadre: Luigi Serra\nMadre: non la conosco, ed è quello che cerco\n\nSposò Antonio Bianchetti a Montefinto nel 1893. Se nel 1871 non risulta, potreste guardare anche il 1870 e il 1872?\n\nPrima di procedere, vi prego di dirmi se ci sono costi. Se l'atto non è presso il vostro ufficio, potreste indicarmi dove cercarlo?\n\nGrazie,\n[nome e cognome]\n[indirizzo postale]",
+      "translation": "Good morning,\n\nI'm putting together the history of my family, who come from Montefinto. If possible, I'd like a full copy of this person's birth record:\n\nName: Filomena Serra\nDate of birth: around 1871\nFather: Luigi Serra\nMother: I don't know her name, and that's what I'm looking for\n\nShe married Antonio Bianchetti in Montefinto in 1893. If she isn't in 1871, could you also look in 1870 and 1872?\n\nBefore you start, please tell me if there is a cost. If your office doesn't have the record, could you tell me where to look?\n\nThank you,\n[full name]\n[postal address]",
+      "to_name": "Comune di Montefinto, Ufficio dello stato civile",
+      "to": "statocivile@comune.montefinto.example",
+      "subject": "Richiesta di atto di nascita: Filomena Serra, 1871 circa",
+      "found": "The town hall's own page: https://comune.montefinto.example/uffici"
+    }
+  ],
+  "places": {
+    "l42": {
+      "id": "l42",
+      "name": "Montefinto, Italy",
+      "at": [
+        40.72,
+        14.72
+      ],
+      "notes": "The village where the Bianchettis, the Serras and the Colavolpes come from. It's invented, like the family. We put it in the hills behind Amalfi."
+    },
+    "l43": {
+      "id": "l43",
+      "name": "San Falso, Italy",
+      "at": [
+        40.93,
+        15.05
+      ],
+      "notes": "Another invented village, a day's walk from Montefinto."
+    },
+    "l44": {
+      "id": "l44",
+      "name": "Genoa, Italy",
+      "at": [
+        44.405,
+        8.93
+      ]
+    },
+    "l45": {
+      "id": "l45",
+      "name": "Buenos Aires, Argentina",
+      "at": [
+        -34.61,
+        -58.38
+      ]
+    },
+    "l46": {
+      "id": "l46",
+      "name": "Bilbao, Spain",
+      "at": [
+        43.263,
+        -2.935
+      ]
+    },
+    "l47": {
+      "id": "l47",
+      "name": "Amalfi, Italy",
+      "at": [
+        40.634,
+        14.603
+      ]
+    }
+  },
+  "pictures": [
+    {
+      "id": "m70",
+      "title": "Amalfi, the nearest town by the sea",
+      "text": "People from the villages in the hills came down here to sell, to buy and to leave.",
+      "date": "about 1900",
+      "place": "Amalfi",
+      "at": "l47",
+      "credit": "Bain News Service, Library of Congress. Public domain, from Wikimedia Commons.",
+      "url": "https://commons.wikimedia.org/wiki/File:Amalfi_LCCN2014717087.jpg",
+      "sure": "context",
+      "people": [],
+      "page": "g1.jpg"
+    },
+    {
+      "id": "m71",
+      "title": "The Valley of the Mills, behind Amalfi",
+      "text": "The path that goes up to the villages. The mills made paper and flour.",
+      "date": "before 1889",
+      "place": "Amalfi",
+      "at": "l47",
+      "credit": "Roberto Rive. Public domain, from Wikimedia Commons.",
+      "url": "https://commons.wikimedia.org/wiki/File:Rive,_Roberto_(18..-1889)_-_n._180_-_Amalfi_-_Veduta_della_Vallata_dei_Mulini.jpg",
+      "sure": "context",
+      "people": [],
+      "page": "g3.jpg"
+    },
+    {
+      "id": "m72",
+      "title": "Amalfi from the coast road",
+      "date": "about 1900",
+      "place": "Amalfi",
+      "at": "l47",
+      "credit": "Bain News Service, Library of Congress. Public domain, from Wikimedia Commons.",
+      "url": "https://commons.wikimedia.org/wiki/File:Amalfi_LCCN2014717089.jpg",
+      "sure": "context",
+      "people": [],
+      "page": "g2.jpg"
+    },
+    {
+      "id": "m73",
+      "title": "Two women from southern Italy",
+      "text": "One in the clothes of the city and one in the clothes of the mountains, in San Giovanni in Fiore, Calabria.",
+      "date": "about 1925",
+      "place": "San Giovanni in Fiore, Calabria",
+      "credit": "Saverio Marra. Public domain, from Wikimedia Commons.",
+      "url": "https://commons.wikimedia.org/wiki/File:Foto_Marra_1.jpg",
+      "sure": "context",
+      "people": [],
+      "page": "g4.jpg"
+    },
+    {
+      "id": "m74",
+      "title": "The Principessa Mafalda",
+      "text": "The ship Aunt Beatriz talks about. It went from Genoa to Buenos Aires until it sank in 1927.",
+      "date": "before 1927",
+      "place": "Genoa",
+      "at": "l44",
+      "credit": "Unknown photographer. Public domain, from Wikimedia Commons.",
+      "url": "https://commons.wikimedia.org/wiki/File:Principessa_Mafalda.jpg",
+      "sure": "context",
+      "people": [],
+      "page": "g5.jpg"
+    },
+    {
+      "id": "m75",
+      "title": "Getting off the ship in Buenos Aires",
+      "text": "The South Dock, where thousands of families arrived.",
+      "date": "before 1904",
+      "place": "Buenos Aires",
+      "at": "l45",
+      "credit": "Unknown photographer. Public domain, from Wikimedia Commons.",
+      "url": "https://commons.wikimedia.org/wiki/File:Débarquement_d'immigrants_à_la_Darse_Sud._Port_de_Buenos_Aires.jpg",
+      "sure": "context",
+      "people": [],
+      "page": "g6.jpg"
+    },
+    {
+      "id": "m76",
+      "title": "The Immigrants' Hotel",
+      "text": "Whoever had nowhere to go could sleep and eat here for the first days.",
+      "date": "1912",
+      "place": "Buenos Aires",
+      "at": "l45",
+      "credit": "Archivo General de la Nación. Public domain, from Wikimedia Commons.",
+      "url": "https://commons.wikimedia.org/wiki/File:Hotel_de_Inmigrantes_Argentina_1912.jpg",
+      "sure": "context",
+      "people": [],
+      "page": "g7.jpg"
+    },
+    {
+      "id": "m77",
+      "title": "Mothers and grandmothers with their children",
+      "text": "At the Immigrants' Hotel.",
+      "date": "1911",
+      "place": "Buenos Aires",
+      "at": "l45",
+      "credit": "Unknown photographer. Public domain, from Wikimedia Commons.",
+      "url": "https://commons.wikimedia.org/wiki/File:Madres_y_abuelas_inmigrantes_junto_a_sus_hijos._Hotel_de_Inmigrantes,_Buenos_Aires_1911.jpg",
+      "sure": "context",
+      "people": [],
+      "page": "g8.jpg"
+    },
+    {
+      "id": "m78",
+      "title": "A woman who has just arrived",
+      "text": "At the Immigrants' Hotel. Nobody wrote down her name.",
+      "date": "1910",
+      "place": "Buenos Aires",
+      "at": "l45",
+      "credit": "Unknown photographer. Public domain, from Wikimedia Commons.",
+      "url": "https://commons.wikimedia.org/wiki/File:Inmigrante_hotel_inmigrantes_1910.jpg",
+      "sure": "context",
+      "people": [],
+      "page": "g9.jpg"
+    },
+    {
+      "id": "m79",
+      "title": "Plaza Victoria and the cathedral",
+      "text": "The middle of Buenos Aires, as they would have heard of it.",
+      "date": "before 1900",
+      "place": "Buenos Aires",
+      "at": "l45",
+      "credit": "Samuel Rimathé. Public domain, from Wikimedia Commons.",
+      "url": "https://commons.wikimedia.org/wiki/File:MG-014-028_(Plaza_Victoria,_Catedral,_Calle_San_Martín).tif",
+      "sure": "context",
+      "people": [],
+      "page": "g10.jpg"
+    }
+  ],
+  "stories": [
+    {
+      "id": "h80",
+      "title": "How they got to Buenos Aires",
+      "text": "Pasquale and Rosa married in Montefinto in 1922. Two years later they took the ship in Genoa. Rosa was seasick the whole way, and never got on a boat again.\n\nTheir son Ernesto was born in Buenos Aires in 1931. On his birth record Pasquale is already Pascual.\n\nThe family also says that Pasquale jumped ship. Nobody has a paper for that, and he came with his wife, so for now it's only a story.",
+      "sources": [
+        "s29",
+        "s40",
+        "s25"
+      ]
+    },
+    {
+      "id": "h81",
+      "title": "The two Antonios",
+      "text": "In 1866 two boys called Antonio Bianchetti were born in Montefinto. One was Pasquale's father.\n\nAct 74 fits: his parents are Pasquale and Carmela, and the names go on in the family. But nobody has read act 81 yet, so this link stays probable.",
+      "sources": [
+        "s28",
+        "s30"
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "q82",
+      "title": "Does anybody have a photo of Pasquale and Rosa?",
+      "text": "There isn't a single one in the tree. Look in the box with the Christmas things."
     }
   ]
 }

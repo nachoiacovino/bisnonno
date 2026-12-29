@@ -82,7 +82,8 @@ export function Start() {
 /** What comes after the first tree. It goes away when both are done, or when they close it. */
 export function Next({ Share }: { Share: ComponentType }) {
   const agents = useStore(app, (x) => x.s?.agents ?? 0), shared = useStore(app, (x) => !!x.s?.share), [closed, setClosed] = useState(() => mem.get('next-closed', false));
-  if (closed || (agents > 0 && shared)) return <div className="hidden" />;
+  // Empty, and still there: the tree goes in the second row.
+  if (closed || (agents > 0 && shared)) return <div />;
   return (
     <aside aria-label={T('What comes next', 'Qué sigue', 'Что дальше')} className="flex flex-wrap items-center gap-x-1 gap-y-0 border-b bg-sheet px-[1.15rem] py-1 text-[0.95rem] phone:px-2">
       <b className="px-2 font-semibold">{T('Next:', 'Ahora:', 'Дальше:')}</b>

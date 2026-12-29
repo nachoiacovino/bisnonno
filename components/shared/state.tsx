@@ -58,7 +58,9 @@ export const base = () => location.origin + PAGES[lang];
 const page = () => location.origin + location.pathname;
 const known = () => mem.get<Known[]>('trees', []);
 const writer = async () => { let w = mem.get('writer', ''); if (!w) { w = (await ready.vault()).secret(); mem.set('writer', w); } return w; };
-export const wrote = (id: string) => mem.get<string[]>('wrote', []).includes(id);
+/** In the invented family anybody can write. It stays on the page until it's closed. */
+const TRIED = 'tried-';
+export const wrote = (id: string) => id.startsWith(TRIED) || mem.get<string[]>('wrote', []).includes(id);
 export const myName = () => mem.get('name', '');
 
 export const meIn = (s: State) => { const f = familyOf(s); return f && s.me ? whoIs(f, s.me) : undefined; };
@@ -102,8 +104,10 @@ const keep = () => { const s = shared(); mem.set('trees', [{ id: s.id, key: s.ke
 
 // Pictures
 const urls = new Map<string, string>();
+let samplePages: Record<string, string> = {};
 export function openPicture(p: Picture): string | Promise<string> {
   if (p.file) return shared().picture(p.file);
+  if (get().invented) return samplePages[p.page ?? ''] ?? '';
   const path = p.path ?? '', bytes = get().files.get(path);
   if (!bytes) return Promise.reject(new Error('That picture isn\'t in the file'));
   if (!urls.has(path)) urls.set(path, URL.createObjectURL(new Blob([bytes], { type: kindOf(path) })));
@@ -132,12 +136,13 @@ export async function load(file: File): Promise<{ report: Report } | { problem: 
   }
 }
 export const begin = (id: string) => set({ root: id });
-export async function tryIt() {
-  const data = structuredClone((await ready.sample()).default) as unknown as Family;
+/** stay: the page is only about this family, so it's where its history begins. */
+export async function tryIt(stay = false) {
+  const { family: made, notes, pages } = await ready.sample(), data = structuredClone(made) as unknown as Family;
   for (const l of data.links) if (l.grade !== 'lead') l.said = l.grade;
-  freshTree();
-  set({ ...NOTHING, raw: data, root: data.root, invented: true, title: T('An invented family', 'Una familia inventada', 'Вымышленная семья') });
-  history.pushState(here(), '');
+  freshTree(); samplePages = pages;
+  set({ ...NOTHING, raw: data, root: data.root, notes: structuredClone(notes) as Note[], invented: true, title: T('An invented family', 'Una familia inventada', 'Вымышленная семья') });
+  if (stay) history.replaceState(here(), ''); else history.pushState(here(), '');
 }
 /** Opens what the address says. */
 export async function visit() {
@@ -181,15 +186,16 @@ export async function iAm(p: Person) {
 }
 export const justLooking = () => { settleIn(''); go({ view: 'tree', side: null }); };
 export async function write(n: NewNote) {
+  if (get().invented) { set({ notes: [...get().notes, { ...n, id: `${TRIED}${get().notes.length}`, at: new Date().toISOString() }] }); return; }
   const { id } = await shared().note(n, await writer());
   counted('family_wrote');
   mem.set('name', n.name); mem.set('wrote', [...mem.get<string[]>('wrote', []), id]);
   await refresh();
 }
-export async function unwrite(n: Note) { await shared().unnote(n.id, await writer()); set({ notes: get().notes.filter((x) => x.id !== n.id) }); }
+export async function unwrite(n: Note) { if (!get().invented) await shared().unnote(n.id, await writer()); set({ notes: get().notes.filter((x) => x.id !== n.id) }); }
 export const told = (notes: Note[]) => notes.filter((n) => n.is !== 'me' && n.text);
 export const seenAt = (id?: string) => mem.get<Record<string, string>>('seen', {})[id ?? ''] ?? '';
-export const seen = () => mem.set('seen', { ...mem.get('seen', {}), [shared().id]: new Date().toISOString() });
+export const seen = () => { const s = get().shared; if (s) mem.set('seen', { ...mem.get('seen', {}), [s.id]: new Date().toISOString() }); };
 /** Comments that arrived while the page was in the background. */
 export const catchUp = () => { if (!document.hidden && get().shared && !document.querySelector('[role=dialog], dialog[open]') && !/TEXTAREA|INPUT/.test(document.activeElement?.tagName ?? '')) void refresh(); };
 
@@ -284,6 +290,8 @@ export const joiner = {
   say: (e: unknown) => ((e as Failure).status === undefined ? plain((e as Error).message, lang) ?? '' : say(e)),
 };
 /** Whoever opened a file, or owns the link of one, can put it right. */
+/** There are comments where the family is: behind a link, and in the invented one. */
+export const canTalk = (s: State) => !!s.shared || s.invented;
 export const canChange = (s: State) => !s.invented && !s.account && (!s.shared || !!s.shared.owner);
 export async function remove() {
   const s = shared();

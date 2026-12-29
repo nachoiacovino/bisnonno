@@ -46,6 +46,10 @@ AI is good at finding somebody with the right name who isn't your ancestor. So s
 - **Every date says what it stands on**, or that it has no source yet. An agent from outside can't save one without a source.
 - **Impossible families are refused:** a father aged five, a mother who died before the birth or was over 60, somebody who is their own grandfather. A rough date like "before 1850" never makes anybody impossible on its own.
 
+## When a paper isn't online
+
+It writes the letter for you: to the town hall or the archive, in their language, with a translation and the address, and it says where the address comes from. Under *For you*, open it in your email, copy it, or ask your own agent to send it. An agent has to show it to you first. What you sent waits there until they answer.
+
 ## Sites it doesn't open
 
 FamilySearch, Ancestry, MyHeritage, Geneanet, Antenati and a few others don't want robots. For those it gives you the link and tells you what to look for. Paste a screenshot or drop the downloaded page in the chat, and it reads it.

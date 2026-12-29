@@ -23,7 +23,8 @@ const Problem = dynamic(() => import('./found').then((m) => m.Problem), { ssr: f
 
 /** The page where a tree is opened. Until there's one, what's inside: the header and what this is for. children: the rest of the introduction. */
 /** then: what somebody came to do with their file, which opens as soon as it's read. */
-export function TreePage({ lang, header, intro, footer, then, children }: { lang: Lang; header: ReactNode; intro: ReactNode; footer: ReactNode; then?: 'print' | 'sheet'; children: ReactNode }) {
+/** demo: the page is the invented family, and nothing else can be opened. */
+export function TreePage({ lang, header, intro, footer, then, demo = false, children }: { lang: Lang; header: ReactNode; intro: ReactNode; footer: ReactNode; then?: 'print' | 'sheet'; demo?: boolean; children?: ReactNode }) {
   sayIn(lang);
   const raw = useStore(tree.store, (s) => s.raw), root = useStore(tree.store, (s) => s.root), family = tree.familyOf({ raw, root }), [dropping, setDropping] = useState(false);
   const read = async (f: File) => {
@@ -34,7 +35,7 @@ export function TreePage({ lang, header, intro, footer, then, children }: { lang
     // With a tree open, the page where it says so is behind it.
     else if (had) openWindow((close) => <Problem text={r.problem} close={close} />);
   };
-  const wake = useEffectEvent(() => tree.wake(lang)), dropped = useEffectEvent((f: File) => { void read(f); });
+  const wake = useEffectEvent(() => { if (demo) void tree.tryIt(true); else tree.wake(lang); }), dropped = useEffectEvent((f: File) => { void read(f); });
   useExternalSync(() => {
     const over = (e: DragEvent) => { e.preventDefault(); setDropping(true); }, out = (e: DragEvent) => { if (!e.relatedTarget) setDropping(false); };
     const drop = (e: DragEvent) => { e.preventDefault(); setDropping(false); const f = e.dataTransfer?.files[0]; if (f) dropped(f); };
@@ -55,7 +56,7 @@ export function TreePage({ lang, header, intro, footer, then, children }: { lang
     <div className="flex min-h-dvh flex-col">
       {header}
       <main id="main" className="flex-1">
-        <section className="wrap pt-12">{intro}<Ways dropping={dropping} read={(f) => void read(f)} /><Mine /></section>
+        <section className="wrap pt-12">{intro}{!demo && <><Ways dropping={dropping} read={(f) => void read(f)} /><Mine /></>}</section>
         {children}
       </main>
       {footer}

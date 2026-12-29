@@ -17,7 +17,7 @@ import { From } from '@/components/tree/person';
 import { Album, albumOf, Look } from '@/components/tree/pictures';
 import { hasMap, MapStage, PlaceList, PlacePanel } from '@/components/tree/places';
 import { dated, Timeline } from '@/components/tree/timeline';
-import { CopyButton, Windows } from '@/components/windows';
+import { Windows } from '@/components/windows';
 import { useExternalSync } from '@/hooks/use-external-sync';
 import { saveAs } from '@/lib/browser';
 import { whoIs } from '@/lib/people';
@@ -26,12 +26,13 @@ import { plain } from '@/lib/plain.js';
 import { sureOf } from '@/lib/proof.js';
 import { count, LANGS, lang, type Said, T } from '@/lib/say';
 import { useStore } from '@/lib/store';
-import type { Family, Lang, Person, Task, Told } from '@/lib/types';
+import type { Family, Lang, Person, Told } from '@/lib/types';
 import { openWindow } from '@/lib/windows';
 import { speak } from '@/lib/words.js';
-import { Bring, Chat, Rich, USAGE } from './chat';
+import { Bring, Chat, USAGE } from './chat';
 import { Download } from './download';
 import { PersonPanel } from './person';
+import { Request } from './request';
 import { Next } from './start';
 import { TakeOut } from '@/components/tree/take-out';
 import { answered, api, app, asksAbout, bringTree, chatIsTab, go, host, joiner, kept, phone, see, type Tab, t, take, tabNow, toMap, turn, waitingFor } from './state';
@@ -79,7 +80,7 @@ export function App({ extras }: { extras?: Extras }) {
 
 const Badge = ({ children, label }: { children: ReactNode; label?: string }) => <b aria-label={label} className="ml-1.5 rounded-full bg-seal px-[0.42rem] text-[0.82rem] font-semibold text-white phone:ml-1">{children}</b>;
 function Header({ tabs, tab, Top, More, useFresh }: { tabs: Tab[]; tab: Tab; Top?: ComponentType; More?: ComponentType; useFresh: () => number }) {
-  const { family } = useTree(), demo = useStore(app, (x) => x.s?.demo), live = useStore(app, (x) => !!x.live), fresh = useFresh(), waiting = family.tasks.filter((x) => !x.done).length + waitingFor(family).length;
+  const { family } = useTree(), demo = useStore(app, (x) => x.s?.demo), live = useStore(app, (x) => !!x.live), fresh = useFresh(), waiting = family.tasks.filter((x) => !x.done && !x.sent).length + waitingFor(family).length;
   const many = (k: Tab) => (k === 'todo' ? waiting : k === 'family' ? fresh : 0);
   return (
     <header className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-ink px-[1.15rem] py-2 phone:gap-x-1 phone:gap-y-0 phone:px-0 phone:pt-1.5 phone:pb-0">
@@ -139,29 +140,18 @@ function Stories() {
   );
 }
 
-function Card({ x }: { x: Task }) {
-  return (
-    <article className={cn('border-t py-[1.1rem] [overflow-wrap:anywhere]', x.done && 'opacity-60')}>
-      <h3 className="mb-1.5 text-[1.3rem]">{x.title}</h3>
-      {x.details && <p className="mb-3"><Rich text={x.details} /></p>}
-      {x.message && <blockquote className="mb-3 bg-sheet px-3.5 py-3 whitespace-pre-line">{x.message}</blockquote>}
-      {x.translation && <Collapsible><CollapsibleTrigger className="py-1">{t.show}</CollapsibleTrigger><CollapsibleContent><Lines>{x.translation}</Lines></CollapsibleContent></Collapsible>}
-      {!x.done && x.kind === 'open' && <Small className="mb-2">{t.back}</Small>}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">{x.url && <Web href={x.url}>{t.openSite}</Web>}{x.message && <CopyButton value={x.message} />}<Button variant="plain" onClick={() => go(api('/api/task', { id: x.id, done: !x.done }))}>{x.done ? t.undone : t.done}</Button></div>
-    </article>
-  );
-}
 /** What only a person can do: read a document, ask somebody, open a site that doesn't want robots. */
 function Todo() {
-  const { family } = useTree(), all = family.tasks.toReversed(), now = all.filter((x) => !x.done), past = all.filter((x) => x.done), links = waitingFor(family), twice = doublesOf(family).length;
+  const { family } = useTree(), all = family.tasks.toReversed(), now = all.filter((x) => !x.done && !x.sent), out = all.filter((x) => x.sent && !x.done), past = all.filter((x) => x.done), links = waitingFor(family), twice = doublesOf(family).length;
   return (
     <>
       <h2 className="mb-4 text-[1.9rem]">{t.todo}</h2>
       {links.map((l) => { const says = asksAbout(l); return says && <article key={`${l.child} ${l.parent}`} className="border-t py-[1.1rem]"><h3 className="mb-1.5 text-[1.3rem]">{t.readyTitle(family.people[l.child].name, family.people[l.parent].name)}</h3><p>{says[0]}</p><Lines className="mt-1 mb-3 text-[0.9rem] text-soft">{says[1]}</Lines><Button variant="line" onClick={() => { see(l.child); setTimeout(() => document.getElementById('checks')?.scrollIntoView(), 50); }}>{t.readIt}</Button></article>; })}
-      {now.map((x) => <Card key={x.id} x={x} />)}
+      {now.map((x) => <Request key={x.id} x={x} />)}
       {!now.length && !links.length && !twice && <p>{t.todoEmpty}</p>}
       <Doubles how={joiner} className={cn((now.length > 0 || links.length > 0) && 'mt-8')} />
-      {past.length > 0 && <Collapsible className="mt-10 border-t pt-3"><CollapsibleTrigger className="py-1 text-soft">{T('Already done', 'Ya hecho', 'Уже сделано')} ({past.length})</CollapsibleTrigger><CollapsibleContent><div className="mt-3">{past.map((x) => <Card key={x.id} x={x} />)}</div></CollapsibleContent></Collapsible>}
+      {out.length > 0 && <section className="mt-10"><h2 className="mb-4 text-[1.6rem]">{T('Waiting for an answer', 'Esperando respuesta', 'Ждём ответа')}</h2>{out.map((x) => <Request key={x.id} x={x} />)}</section>}
+      {past.length > 0 && <Collapsible className="mt-10 border-t pt-3"><CollapsibleTrigger className="py-1 text-soft">{T('Already done', 'Ya hecho', 'Уже сделано')} ({past.length})</CollapsibleTrigger><CollapsibleContent><div className="mt-3">{past.map((x) => <Request key={x.id} x={x} />)}</div></CollapsibleContent></Collapsible>}
     </>
   );
 }

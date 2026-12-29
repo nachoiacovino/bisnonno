@@ -3,7 +3,7 @@
 import { type FormEvent, type ReactNode, useMemo, useRef, useState } from 'react';
 import { cn } from 'cn';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
@@ -50,7 +50,7 @@ export function Viewer({ family }: { family: Family }) {
   const screen = { tree: <TreeStage picked={side} />, people: <People />, cousins: <Cousins eye={eye} me={me} />, map: <MapStage picked={spot} onPick={(id) => tree.go({ side: `place ${id}` })} />, time: <Timeline how={me && tree.kinOf} />, pictures: <Album />, stories: <Stories /> }[view];
   return (
     <TreeProvider value={known}>
-      <Tabs value={view} onValueChange={(to) => tree.go({ view: to as tree.View, side: null })} className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)]">
+      <Tabs value={view} onValueChange={(to) => tree.go({ view: to as tree.View, side: null })} className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto]">
         <Bar me={me} />
         <TabsList aria-label={s.title} className="overflow-x-auto border-y border-ink px-1.5 [scrollbar-width:none] phone:px-0">
           {TABS().map(([k, name]) => full[k] && <TabsTrigger key={k} value={k} onClick={() => { if (k !== view) return; stage.current?.scrollTo(0, 0); tree.go({ view: k, side: null }); }} className="min-h-11 flex-none data-selected:font-semibold data-selected:shadow-[inset_0_-3px_var(--stamp)] phone:flex-[1_0_auto] phone:px-1.5 phone:text-[0.95rem]">{name}</TabsTrigger>)}
@@ -62,6 +62,7 @@ export function Viewer({ family }: { family: Family }) {
           {/* Over a list there is nothing to keep in view, so on a phone the person gets the whole screen. */}
           {aside && <aside key={side ?? 'places'} ref={side ? focus : undefined} tabIndex={-1} onKeyDown={(e) => { if (e.key === 'Escape' && side) tree.go({ side: null }); }} className={cn('relative min-h-0 overflow-y-auto border-l bg-sheet px-5 pt-5 pb-10 outline-none [overflow-wrap:anywhere] phone:border-t phone:border-l-0 phone:border-ink phone:px-4', list && 'phone:absolute phone:inset-0 phone:z-4 phone:border-t-0')}>{aside}</aside>}
         </TabsContent>
+        <Yours />
       </Tabs>
       {s.look && <TreeProvider value={inLook}><Look list={s.look.list} i={s.look.i} turn={tree.turn} close={tree.closeLook}><TalkOn key={s.look.i} on={thing(s.look.list[s.look.i])} /></Look></TreeProvider>}
       {s.asking && <WhoAreYou />}
@@ -79,13 +80,21 @@ function Bar({ me }: { me?: Person }) {
     <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-[1.15rem] pt-2.5 pb-1.5 phone:px-4 phone:pt-2 phone:pb-1">
       <p className="mr-auto font-heading text-[1.6rem] phone:flex-1 phone:text-[1.45rem]">{title}</p>
       {shared && <Button variant="plain" onClick={() => tree.store.set({ asking: true })}>{me ? T(`You: ${first(me)}`, `Sos ${first(me)}`, `Вы: ${first(me)}`) : T('Who are you?', '¿Quién sos?', 'Кто вы?')}</Button>}
-      {shared && <Button variant="plain" onClick={() => tree.go({ side: side === 'all' ? null : 'all' })}>{T('Comments', 'Comentarios', 'Комментарии')}{fresh > 0 && <b className="ml-1.5 inline-block rounded-full bg-seal px-2 text-[0.82rem] text-white">{count(fresh)}</b>}</Button>}
+      {(shared || invented) && <Button variant="plain" onClick={() => tree.go({ side: side === 'all' ? null : 'all' })}>{T('Comments', 'Comentarios', 'Комментарии')}{fresh > 0 && <b className="ml-1.5 inline-block rounded-full bg-seal px-2 text-[0.82rem] text-white">{count(fresh)}</b>}</Button>}
       {shared?.owner ? <Button onClick={() => openWindow((close) => <Sharing close={close} />)}>{T('Sharing', 'Compartido', 'Доступ')}</Button> : !shared && !invented && <Button onClick={() => openWindow((close) => <Share close={close} />)}>{T('Share with my family', 'Compartir con mi familia', 'Поделиться с семьёй')}</Button>}
       <Button variant="plain" onClick={() => openWindow((close) => <TakeOutThis first="print" close={close} />)}>{T('Print or save', 'Imprimir o guardar', 'Распечатать или сохранить')}</Button>
-      <Button variant="plain" className="phone:hidden" onClick={tree.another}>{shared && !shared.owner ? T('Open my own tree', 'Abrir mi propio árbol', 'Открыть своё древо') : T('Open another', 'Abrir otro', 'Открыть другое')}</Button>
+      {!(invented && location.pathname.includes('/demo')) && <Button variant="plain" className="phone:hidden" onClick={tree.another}>{shared && !shared.owner ? T('Open my own tree', 'Abrir mi propio árbol', 'Открыть своё древо') : T('Open another', 'Abrir otro', 'Открыть другое')}</Button>}
     </div>
   );
 }
+
+/** Under the invented family: whoever likes it can have theirs. */
+const Yours = () => useStore(tree.store, (s) => s.invented) && (
+  <div className="flex items-center gap-x-6 gap-y-2 border-t border-ink bg-sheet py-3 pr-3 pl-[1.15rem] phone:block phone:p-2.5">
+    <p className="flex-1 text-soft phone:hidden">{T('Nobody here is real. Press anybody, open the map, write a comment: nothing is kept.', 'Nadie acá es real. Tocá a cualquiera, abrí el mapa, escribí un comentario: no se guarda nada.', 'Все здесь вымышлены. Нажмите на любого, откройте карту, напишите комментарий: ничего не сохранится.')}</p>
+    <a href="/app/" className={buttonVariants({ size: 'big', className: 'text-[1.25rem] phone:w-full' })}>{T('Start your own tree', 'Empezá tu propio árbol', 'Начать своё древо')}</a>
+  </div>
+);
 
 const graded = (l: Link) => l.said ?? l.grade;
 function TreeStage({ picked }: { picked: string | null }) {
@@ -198,7 +207,7 @@ function Stands({ l }: { l: Link }) {
   return <>{tag}{text && <span className="mt-0.5 block text-[0.82rem] text-soft">{text}</span>}</>;
 }
 function PersonPanel({ p }: { p: Person }) {
-  const { family } = useTree(), { shared, root } = useStore(tree.store, (s) => s), mine = useStore(tree.store, tree.canChange), me = tree.meIn(tree.store.get()), up = family.links.filter((l) => l.child === p.id), solid = up.filter((l) => l.grade !== 'lead'), leads = up.filter((l) => l.grade === 'lead');
+  const { family } = useTree(), { shared, root } = useStore(tree.store, (s) => s), talks = useStore(tree.store, tree.canTalk), mine = useStore(tree.store, tree.canChange), me = tree.meIn(tree.store.get()), up = family.links.filter((l) => l.child === p.id), solid = up.filter((l) => l.grade !== 'lead'), leads = up.filter((l) => l.grade === 'lead');
   const papers = [...new Set([...(p.sources ?? []), ...up.flatMap((l) => l.sources)])].map((s) => family.sources[s]).filter((s) => s && !imported(s)), shots = albumOf(family).filter((x) => x.people.some((k) => whoIs(family, k) === p)), about = notesIn(p.notes, lang) as string | undefined, kin = tree.kinOf(p);
   return (
     <>
@@ -215,7 +224,7 @@ function PersonPanel({ p }: { p: Person }) {
       <Life p={p} after={(e) => { const other = e.what === '_ASSO' ? undefined : whoIs(family, e.with); return <><Unsure sure={e.sure} />{other && `: ${other.name}`}</>; }} />
       {shots.length > 0 && <><h3 className="mt-6 text-[1.3rem]">{T('Photos', 'Fotos', 'Фото')}</h3><Cards list={shots} /></>}
       <Papers list={papers} shot={(s) => <Scan s={s} />} />
-      {shared && <><h3 className="mt-6 mb-2 text-[1.3rem]">{T('What the family says', 'Lo que cuenta la familia', 'Что рассказывает семья')}</h3><Talk p={p} /></>}
+      {talks && <><h3 className="mt-6 mb-2 text-[1.3rem]">{T('What the family says', 'Lo que cuenta la familia', 'Что рассказывает семья')}</h3><Talk p={p} /></>}
       {shared?.owner && <PhotoOf p={p} />}
       {mine && <p className="mt-4"><MergeWith p={p} how={tree.joiner} /></p>}
       {p.id !== root && <p className="mt-6"><Button variant="plain" onClick={() => tree.startFrom(p.id)}>{T('Start the tree from here', 'Empezar el árbol desde acá', 'Показать древо от этого человека')}</Button></p>}
@@ -244,14 +253,14 @@ function PhotoOf({ p }: { p: Person }) {
 /** Whoever is reading, for the conversations. */
 function useSpeaker(): Speaker {
   const s = useStore(tree.store, (x) => x);
-  return { me: tree.meIn(s), name: tree.myName(), keeps: !!s.shared?.owner, ask: () => tree.store.set({ asking: true }), write: tree.write, drop: tree.unwrite, mine: (n) => tree.wrote(n.id), say: tree.say };
+  return { me: tree.meIn(s), name: tree.myName(), keeps: !!s.shared?.owner, ask: s.shared ? () => tree.store.set({ asking: true }) : undefined, write: tree.write, drop: tree.unwrite, mine: (n) => tree.wrote(n.id), say: tree.say };
 }
 function Talk({ p, on }: { p?: Person; on?: Note['on'] }) {
   const notes = useStore(tree.store, (s) => s.notes), by = useSpeaker();
   return <TalkAbout notes={notes} by={by} p={p} on={on} open={!!p} />;
 }
 /** Under a picture, a place or a story, once the tree has a link. */
-function TalkOn({ on }: { on: Note['on'] }) { const shared = useStore(tree.store, (s) => s.shared); return shared && <div className="mt-5"><Talk on={on} /></div>; }
+function TalkOn({ on }: { on: Note['on'] }) { const open = useStore(tree.store, tree.canTalk); return open && <div className="mt-5"><Talk on={on} /></div>; }
 function Comments() {
   const { family, see } = useTree(), notes = useStore(tree.store, (s) => s.notes), by = useSpeaker(), here = inside(notes).map((k) => whoIs(family, k)).filter((p) => p !== undefined);
   return (

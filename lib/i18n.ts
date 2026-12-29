@@ -10,6 +10,7 @@ export const paths = {
   provinces: { en: '/provinces/', es: '/es/provincias/' },
   towns: { en: '/towns/', es: '/es/pueblos/' },
   tree: { en: '/tree/', es: '/es/arbol/' },
+  demo: { en: '/demo/', es: '/es/demo/' },
   viewer: { en: '/gedcom-viewer/', es: '/es/visor-gedcom/' },
   print: { en: '/print-family-tree/', es: '/es/imprimir-arbol-genealogico/' },
   sheet: { en: '/gedcom-to-excel/', es: '/es/gedcom-a-excel/' },
