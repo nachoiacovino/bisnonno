@@ -10,8 +10,12 @@ const sides = [0, 1, 2, 3].flatMap((i) => [`side-${i}`, `side-${i}-pale`]);
 
 for (const [when, c] of [['day', day], ['night', { ...day, ...night }]]) test(`every text can be read by ${when}`, () => {
   const papers = ['ground', 'sheet', 'card', 'field', 'wash'];
-  for (const [word, behind] of [['ink', [...papers, 'land', 'side-none', ...sides]], ['soft', papers], ['stamp', ['ground', 'sheet', 'card', 'field', 'land']], ['faint', c === day ? ['sheet'] : ['sheet', 'field']], ['on-block', ['block']], ['paper', ['album', 'seal']], ['album-soft', ['album']], ['on-print', ['print']], ['mark', ['print']], ['google-ink', ['google', 'google-hover']], ['gpt-ink', ['gpt', 'gpt-hover']]])
+  for (const [word, behind] of [['ink', [...papers, 'land']], ['on-side', ['side-none', ...sides]], ['soft', papers], ['stamp', ['ground', 'sheet', 'card', 'field', 'land']], ['faint', c === day ? ['sheet'] : ['sheet', 'field']], ['on-block', ['block']], ['paper', ['album', 'seal']], ['album-soft', ['album']], ['on-print', ['print']], ['mark', ['print']], ['google-ink', ['google', 'google-hover']], ['gpt-ink', ['gpt', 'gpt-hover']]])
     for (const b of behind) assert.ok(contrast(c[word], c[b]) >= 4.5, `${word} on ${b}: ${contrast(c[word], c[b]).toFixed(2)}`);
+});
+
+test('a name on the stripes of who is probable can be read at night too', () => {
+  for (const b of [0, 1, 2, 3].flatMap((i) => [`maybe-${i}`, `maybe-${i}-pale`, `under-${i}`])) assert.ok(contrast(night.ink, night[b]) >= 4.5, `ink on ${b}: ${contrast(night.ink, night[b]).toFixed(2)}`);
 });
 
 test('a colour is only written in colours.css, so nothing stays bright at night', () => {

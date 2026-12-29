@@ -8,9 +8,9 @@ import type { Lang } from '@/lib/types';
 
 export const viewport: Viewport = {
   width: 'device-width', initialScale: 1, interactiveWidget: 'resizes-content',
-  // Says that the page has its own dark mode, so a browser or an extension doesn't darken it again.
-  colorScheme: 'light dark',
-  themeColor: [{ media: '(prefers-color-scheme: light)', color: DAY }, { media: '(prefers-color-scheme: dark)', color: NIGHT }],
+  // Light, and a browser shouldn't darken it by itself. Whoever chose dark gets it from lookScript.
+  colorScheme: 'only light',
+  themeColor: DAY,
 };
 export const metadata: Metadata = { metadataBase: new URL(SITE), title: NAME, icons: { icon: { url: '/favicon.svg', type: 'image/svg+xml' }, apple: '/apple-touch-icon.png' } };
 /** The app, and where an agent asks to come in: nobody finds them by searching. */
@@ -19,7 +19,7 @@ export const hidden: Metadata = { title: NAME, robots: 'noindex', referrer: 'no-
 /** The look somebody chose is put on before anything is drawn. pass is for a page that only runs the scripts that carry it. */
 export const Html = ({ lang, pass, children }: { lang: Lang; pass?: string; children: ReactNode }) => (
   <html lang={lang} suppressHydrationWarning>
-    <head><script nonce={pass} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: lookScript(DAY, NIGHT) }} />{!pass && <script src="/usage.js" async />}</head>
+    <head><script nonce={pass} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: lookScript(NIGHT) }} />{!pass && <script src="/usage.js" async />}</head>
     <body className="antialiased">{children}</body>
   </html>
 );

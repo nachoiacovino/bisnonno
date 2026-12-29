@@ -41,6 +41,9 @@
   --color-on-print: var(--on-print);
   --color-mark: var(--mark);
   --color-side: var(--side-0);
+  /* border-ink is a strong line, and at night a white one is too much. */
+  --border-color-ink: var(--rule);
+  --color-on-side: var(--on-side);
   --radius-*: initial;
 }
 /* A phone shows one thing at a time. A foldable, or a tablet held upright, has room for the tree and somebody under it. */
@@ -62,7 +65,7 @@
 @layer components {
   .wrap { width: 100%; max-width: 70rem; margin-inline: auto; padding-inline: max(1.25rem, env(safe-area-inset-left)) max(1.25rem, env(safe-area-inset-right)); }
   /* The thick and thin line under a masthead. */
-  .rule { border-top: 3px solid var(--ink); height: 6px; border-bottom: 1px solid var(--ink); }
+  .rule { border-top: 3px solid var(--rule); height: 6px; border-bottom: 1px solid var(--rule); }
   /* A picture in an album, held by four paper corners. */
   .mount { position: relative; }
   .mount::after {
@@ -72,16 +75,16 @@
   }
   .print { background: var(--print); box-shadow: 0 1px 3px var(--shade); }
   /* Stripes mean probable, everywhere. */
-  .stripes { background: repeating-linear-gradient(135deg, var(--side-0) 0 var(--w, 3px), #0000 var(--w, 3px) calc(var(--w, 3px) * 2)); }
+  .stripes { background: repeating-linear-gradient(135deg, var(--maybe-0) 0 var(--w, 3px), var(--under-0) var(--w, 3px) calc(var(--w, 3px) * 2)); }
 
   /* The tree, drawn by lib/fan.js. */
   .fan svg, .chart svg { width: 100%; height: 100%; min-height: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
   .seat { cursor: pointer; outline: none; }
-  .seat path { stroke: var(--ink); stroke-width: var(--pen, 0.8); }
-  .seat text { pointer-events: none; font-weight: 450; fill: var(--ink); }
+  .seat path { stroke: var(--cut); stroke-width: var(--pen, 0.8); }
+  .seat text { pointer-events: none; font-weight: 450; fill: var(--on-side); }
   .seat .yr { font-weight: 400; }
   .paper { fill: var(--ground); }
-  .maybe text { stroke: var(--ground); stroke-width: 0.24em; stroke-opacity: 0.8; stroke-linejoin: round; paint-order: stroke; }
+  .maybe text { fill: var(--ink); stroke: var(--ground); stroke-width: 0.24em; stroke-opacity: var(--halo); stroke-linejoin: round; paint-order: stroke; }
   .you path { fill: var(--block); }
   .you text { fill: var(--on-block); }
   .seat:hover path, .seat:focus-visible path, .seat.on path { fill: var(--seal); }
@@ -109,12 +112,12 @@
   .border-of { fill: none; stroke: var(--frontier); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 2 3; }
   .move { fill: none; stroke-width: 3; vector-effect: non-scaling-stroke; }
   .move.ink { stroke: var(--rail); stroke-width: 5; }
-  .way { stroke: var(--ink); stroke-width: 1; }
+  .way { stroke: var(--cut); stroke-width: 1; }
   .country text { font-family: var(--font-heading); font-style: italic; font-size: 14px; fill: var(--country); }
   .pin { cursor: pointer; outline: none; }
   .pin text { font-size: 14px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--land); stroke-width: 4px; stroke-linejoin: round; }
-  .pin .count { font-size: 13px; stroke: none; }
-  .pin .dot, .pin .ring { stroke: var(--ink); stroke-width: 1.2; }
+  .pin .count { font-size: 13px; fill: var(--on-side); stroke: none; }
+  .pin .dot, .pin .ring { stroke: var(--cut); stroke-width: 1.2; }
   .pin:hover .dot, .pin:focus-visible .dot, .pin.on .dot { fill: var(--seal); }
   .pin:hover .count, .pin:focus-visible .count, .pin.on .count { fill: #fff; }
   .pin:hover text:not(.count), .pin.on text:not(.count) { fill: var(--stamp); }

@@ -38,6 +38,8 @@ export function AboutTree({ lang }: { lang: Lang }) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replaceAll('<', '\\u003c') }} />
       {/* The buttons are on screen before the page can answer. Whoever is quicker isn't ignored: this remembers it, and TreePage does it as soon as it can. */}
       <script dangerouslySetInnerHTML={{ __html: "addEventListener('click',(e)=>{if(e.target.closest?.('#sample'))window.bisnonnoEarly??=true},true)" }} />
+      {/* Whoever comes with a family's link gets the tree. This knows it before anything is drawn, so they never see what's below. */}
+      <script dangerouslySetInnerHTML={{ __html: "if(/^#[\\w-]{16}\\.[\\w-]{43}(\\.[\\w-]{43})?$/.test(location.hash))document.documentElement.dataset.opening=''" }} />
       <TreePage
         lang={lang} header={<Masthead said={lang} alt={paths.tree} />} footer={onSite(lang) && <Colophon lang={home} />}
         intro={

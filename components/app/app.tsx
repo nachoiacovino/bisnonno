@@ -183,7 +183,7 @@ async function withPhotos(tell: (x: string) => void) {
   saveAs((await treeZip(ged, pagesIn(ged), async (p: string) => (await answered(`/pages/${p}`)).arrayBuffer(), (n: number, all: number) => tell(`${n} / ${all}`))) as BlobPart[], 'family.zip', 'application/zip');
 }
 interface Models { models: { id: string; name: string }[]; chosen: string }
-const LOOKS: Record<Colours, AppSaid> = { device: ['Same as my device', 'Igual que mi dispositivo', 'Как на устройстве'], light: ['Light', 'Claro', 'Светлое'], dark: ['Dark', 'Oscuro', 'Тёмное'] };
+const LOOKS: Record<Colours, AppSaid> = { light: ['Light', 'Claro', 'Светлое'], device: ['Same as my device', 'Igual que mi dispositivo', 'Как на устройстве'], dark: ['Dark', 'Oscuro', 'Тёмное'] };
 function Settings({ close, extras }: { close: () => void; extras?: Extras }) {
   const s = kept(), a = s.account, [models, setModels] = useState<Models | string | null>(null), about = 'text-[0.9rem] text-soft';
   useExternalSync(() => { let here = true; if (a.mode) void api<Models>('/api/models').then((m) => { if (here) setModels(m); }, (e: unknown) => { if (here) setModels(plain((e as Error).message, lang) ?? ''); }); return () => { here = false; }; }, [a.mode], 'servidor');

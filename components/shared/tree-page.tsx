@@ -16,7 +16,8 @@ import { ready, soon } from './parts';
 import * as tree from './state';
 
 // The introduction is ready at once. The drawing comes when there's a tree to draw.
-const Viewer = dynamic(() => ready.viewer().then((m) => m.Viewer), { ssr: false });
+const Opening = ({ className }: { className?: string }) => <p role="status" className={cn('grid min-h-dvh place-items-center px-5 text-center font-heading text-2xl text-soft', className)}>{T('Opening the tree…', 'Abriendo el árbol…', 'Открываем древо…', 'Abrindo a árvore…', 'Stammbaum wird geöffnet…')}</p>;
+const Viewer = dynamic(() => ready.viewer().then((m) => m.Viewer), { ssr: false, loading: () => <Opening /> });
 const Found = dynamic(() => import('./found').then((m) => m.Found), { ssr: false });
 const TakeOut = dynamic(() => import('./found').then((m) => m.TakeOutThis), { ssr: false });
 const Problem = dynamic(() => import('./found').then((m) => m.Problem), { ssr: false });
@@ -53,7 +54,10 @@ export function TreePage({ lang, header, intro, footer, then, demo = false, chil
   }, [], 'dom');
   if (family) return <main id="main" className="h-dvh overflow-hidden"><Viewer family={family} /></main>;
   return (
-    <div className="flex min-h-dvh flex-col">
+    <>
+    {/* data-opening is on the page while a family's link opens: see about.tsx and visit() in state.tsx. */}
+    <Opening className="hidden in-data-opening:grid" />
+    <div className="flex min-h-dvh flex-col in-data-opening:hidden">
       {header}
       <main id="main" className="flex-1">
         <section className="wrap pt-12">{intro}{!demo && <><Ways dropping={dropping} read={(f) => void read(f)} /><Mine /></>}</section>
@@ -61,6 +65,7 @@ export function TreePage({ lang, header, intro, footer, then, demo = false, chil
       </main>
       {footer}
     </div>
+    </>
   );
 }
 

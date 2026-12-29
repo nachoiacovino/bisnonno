@@ -106,7 +106,7 @@ pnpm test && pnpm typecheck && pnpm lint
 | `lib/computer.js` | the server on your computer |
 | `lib/server/` | the server online. `.env.example` says what it needs |
 | `styles/colours.css` | every colour, light and dark |
-| `lib/look.ts` | light, dark, or the same as the device |
+| `lib/look.ts` | light, unless somebody chooses dark or the same as the device |
 | `guides/` | how to interview, search and read old records. An agent asks for them with `research_guide` |
 | `demo/` | the invented family |
 

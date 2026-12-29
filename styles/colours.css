@@ -1,20 +1,23 @@
 /* Every colour of the app, the website and the shared trees, by day and by night.
-   At night it's the album's black page: warm black, ink that turned to paper, and the four grandparents in darker dyes. */
-/* Night is when the device is dark, or when somebody chose dark (lib/look.ts). Only on a screen: on paper it's always day. */
+   At night the page is deep ink blue and the lines go quiet, so what shines is the family: who is proven is lit, who is probable is dimmer. */
+/* It's day unless somebody chose dark, or the same as their device, in the app's settings (lib/look.ts). The website never asks, so there it's always day.
+   Only on a screen: on paper it's day too. */
 @custom-variant night {
-  @media screen and (prefers-color-scheme: dark) { &:not([data-look='light']) { @slot; } }
+  @media screen and (prefers-color-scheme: dark) { &[data-look='device'] { @slot; } }
   @media screen { &[data-look='dark'] { @slot; } }
 }
 :root {
-  color-scheme: light dark;
+  color-scheme: only light;
   --ground: #eeede8; --sheet: #f8f7f4; --ink: #171614; --soft: #55524b; --line: #c6c3ba;
   --card: #fdfdfb; --clean: #fff; --field: #fdfdfb; --edge: #85817a; --faint: #6f6b63; --wash: #f1e0da; --empty: #dddbd3;
+  /* The strong lines: under a masthead, around a button. By day they're ink. */
+  --rule: #171614;
   /* Red: for words and lines, and behind white letters. */
   --stamp: #96281e; --seal: #96281e;
   /* Something solid, like a button, and the letters on it. */
   --block: #171614; --on-block: #eeede8;
   /* The album's black page. It's dark at any hour, and so is what's written on it. */
-  --album: #171614; --paper: #eeede8; --album-soft: #c9c6bd; --album-corner: #6d6a62; --album-rule: none;
+  --album: #171614; --paper: #eeede8; --album-soft: #c9c6bd; --album-corner: #6d6a62;
   /* A photo's white border, what's written on it, and the paper corners. The photo itself never changes. */
   --print: #fdfdfb; --on-print: #55524b; --corners: #171614; --shade: #17161433;
   /* The boxes on a scan. A scan is always pale, so these don't change either. */
@@ -24,6 +27,12 @@
   /* One soft colour for each grandparent, like a photograph tinted by hand. The second is for every other ring. */
   --side-0: #b5cbdb; --side-1: #c9bcdb; --side-2: #efd798; --side-3: #e6b9b4; --side-none: #f8f7f4;
   --side-0-pale: #cbdbe6; --side-1-pale: #dad0e7; --side-2-pale: #f5e5b8; --side-3-pale: #f0d0cb;
+  /* What's written on those colours, and the line around each piece. */
+  --on-side: #171614; --cut: #171614;
+  /* The stripes of who is probable, what's between them, and how strong the paper around the letters is. By day they're the same colours; at night, deep ones. */
+  --maybe-0: var(--side-0); --maybe-1: var(--side-1); --maybe-2: var(--side-2); --maybe-3: var(--side-3); --halo: 0.8;
+  --maybe-0-pale: var(--side-0-pale); --maybe-1-pale: var(--side-1-pale); --maybe-2-pale: var(--side-2-pale); --maybe-3-pale: var(--side-3-pale);
+  --under-0: #0000; --under-1: #0000; --under-2: #0000; --under-3: #0000;
   /* The rail is the thin line on both sides of a journey. */
   --sea: #dddbd3; --land: #f8f7f4; --rail: #171614; --coast: #8b877e; --frontier: #b3afa5; --country: #7a766d;
   /* These two follow Google's and OpenAI's rules, not ours. */
@@ -32,16 +41,20 @@
 }
 :root {
   @variant night {
-    --ground: #1b1a17; --sheet: #24221f; --ink: #e8e4da; --soft: #b3aea3; --line: #45423b;
-    --card: #24221f; --clean: #2b2925; --field: #2b2925; --edge: #8a857a; --faint: #a19c90; --wash: #40281f; --empty: #33302b;
-    --stamp: #e58a7b; --seal: #a93628;
-    --block: #d2cdc0; --on-block: #171614;
-    --album: #0f0e0c; --album-corner: #77736a; --album-rule: 0 0 0 1px #45423b;
-    --print: #c9c4b7; --on-print: #4a473f; --corners: #77736a; --shade: #0006;
-    --veil: #080706b3; --veil-deep: #080706d9; --veil-paper: #1b1a17f0; --rim: 0 0 0 1px #45423b;
-    --side-0: #3f6076; --side-1: #5f5080; --side-2: #7a5f24; --side-3: #82504b; --side-none: #55524b;
-    --side-0-pale: #324d5f; --side-1-pale: #4c4068; --side-2-pale: #614b1c; --side-3-pale: #683f3b;
-    --sea: #121110; --land: #2b2925; --rail: #a8a397; --coast: #7d786d; --frontier: #5c584f; --country: #a19c90;
+    --ground: #1b212d; --sheet: #242b3a; --ink: #ebe8e0; --soft: #b3b8c5; --line: #353e50; --rule: #536079;
+    --card: #242b3a; --clean: #2d3649; --field: #242b3a; --edge: #76829a; --faint: #a0a7b8; --wash: #43292c; --empty: #2f384a;
+    --stamp: #f0938a; --seal: #b83f35;
+    --block: #e6e2d8; --on-block: #1b212d;
+    --album: #131821; --album-corner: #56617a;
+    --print: #d6d3ca; --on-print: #4a473f; --corners: #56617a; --shade: #0006;
+    --veil: #080b11b3; --veil-deep: #080b11d9; --veil-paper: #1b212df0; --rim: 0 0 0 1px #3a4457;
+    --side-0: #78aad8; --side-1: #aa94dc; --side-2: #e3b75c; --side-3: #e58b83; --side-none: #8e97a9;
+    --side-0-pale: #6397c6; --side-1-pale: #9680c9; --side-2-pale: #cfa349; --side-3-pale: #d17870;
+    --on-side: #10141c; --cut: #1b212d; --halo: 0.3;
+    --maybe-0: #30628f; --maybe-1: #5f4a9c; --maybe-2: #826010; --maybe-3: #974149;
+    --maybe-0-pale: #2b5780; --maybe-1-pale: #54418c; --maybe-2-pale: #745610; --maybe-3-pale: #873a42;
+    --under-0: #264a6d; --under-1: #473876; --under-2: #614711; --under-3: #713239;
+    --sea: #161b25; --land: #2b3446; --rail: #161b25; --coast: #4f5c76; --frontier: #445069; --country: #98a1b3;
     --google: #131314; --google-hover: #1f1f20; --google-ink: #e3e3e3; --google-edge: #8e918f;
     --gpt: #fff; --gpt-hover: #e6e6e6; --gpt-ink: #0d0d0d;
   }
