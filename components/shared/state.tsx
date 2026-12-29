@@ -138,10 +138,10 @@ export async function load(file: File): Promise<{ report: Report } | { problem: 
 export const begin = (id: string) => set({ root: id });
 /** stay: the page is only about this family, so it's where its history begins. */
 export async function tryIt(stay = false) {
-  const { family: made, notes, pages } = await ready.sample(), data = structuredClone(made) as unknown as Family;
+  const { family: data, notes, pages } = await ready.sample(lang);
   for (const l of data.links) if (l.grade !== 'lead') l.said = l.grade;
   freshTree(); samplePages = pages;
-  set({ ...NOTHING, raw: data, root: data.root, notes: structuredClone(notes) as Note[], invented: true, title: T('An invented family', 'Una familia inventada', 'Вымышленная семья') });
+  set({ ...NOTHING, raw: data, root: data.root, notes, invented: true, title: T('An invented family', 'Una familia inventada', 'Вымышленная семья') });
   if (stay) history.replaceState(here(), ''); else history.pushState(here(), '');
 }
 /** Opens what the address says. */

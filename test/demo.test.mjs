@@ -23,3 +23,14 @@ test('the family talks about people and photos that are there', () => {
   const ids = new Set(notes.map((n) => n.id));
   for (const n of notes) { if (n.person) assert.ok(family.people[n.person]); if (n.to) assert.ok(ids.has(n.to)); if (n.on) assert.ok(family.pictures.some((p) => p.id === n.on.id && p.title === n.on.title)); assert.ok(n.person || n.to || n.on); }
 });
+
+test('everything somebody reads in the invented family is in Spanish too', () => {
+  const es = read('es.json'), used = new Set(), missing = [], same = /^(?:Montefinto|San Falso|Buenos Aires(?:, Argentina)?|Bilbao|Amalfi|San Giovanni in Fiore, Calabria|Luna|Clara|Marcos)$/, foreign = new Set(['s25', 's26', 's29', 's30', 's32'].map((id) => family.sources[id].says));
+  const walk = (x) => { if (Array.isArray(x)) x.forEach(walk); else if (x && typeof x === 'object') for (const [k, v] of Object.entries(x)) { if (typeof v !== 'string') walk(v); else if (Object.hasOwn(es, v)) used.add(v); else if (/^(?:title|says|text|notes|why|told_by|credit|place)$/.test(k) && !same.test(v) && !foreign.has(v)) missing.push(v); } };
+  // The to-do list isn't shown there.
+  const { tasks: _, ...shown } = family;
+  walk(shown); walk(notes);
+  for (const p of Object.values(family.places)) if (!same.test(p.name)) assert.ok(es[p.name], p.name);
+  assert.deepEqual(missing, []);
+  assert.deepEqual(Object.keys(es).filter((k) => !used.has(k)), []);
+});
