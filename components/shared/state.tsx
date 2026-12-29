@@ -144,10 +144,12 @@ export async function tryIt(stay = false) {
   set({ ...NOTHING, raw: data, root: data.root, notes, invented: true, title: T('An invented family', 'Una familia inventada', 'Вымышленная семья', 'Uma família inventada', 'Eine erfundene Familie') });
   if (stay) history.replaceState(here(), ''); else history.pushState(here(), '');
 }
-/** Opens what the address says. */
-export async function visit() {
+/** Opens what the address says. Until it's open, or it can't be, the page only says that it's opening. */
+export async function visit() { try { await arrive(); } finally { delete document.documentElement.dataset.opening; } }
+async function arrive() {
   const s = location.hash.length > 1 ? ((await ready.vault()).Shared.from(location.hash) as Shared | null) : null;
   if (!s) { if (!get().raw) set({ mine: known() }); return; }
+  document.documentElement.dataset.opening = '';
   // The drawing comes together with the tree, not after it.
   void ready.viewer();
   s.owner ??= known().find((x) => x.id === s.id)?.owner;

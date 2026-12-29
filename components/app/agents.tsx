@@ -14,6 +14,7 @@ import { type AppSaid, inApp as T, moment } from '@/lib/say';
 import { useStore } from '@/lib/store';
 import { openWindow } from '@/lib/windows';
 import { Said as Message } from './chat';
+import { Section } from './section';
 import { Start } from './start';
 import { Steps } from './steps';
 import { api, app, kept, t } from './state';
@@ -52,11 +53,10 @@ export function Tick({ on, work, about, children }: { on: boolean; work: (on: bo
 }
 
 export function Agents({ inTab = false }: { inTab?: boolean }) {
-  const [list, again] = useList(async () => { const { agents } = await api<{ agents: Agent[] }>('/api/agents'); app.set({ s: { ...kept(), agents: agents.length } }); return agents; }), [busy, setBusy] = useState<string>();
-  return (
-    <div className={cn(!inTab && 'mt-5')}>
-      {inTab ? <h2 className="text-[1.9rem]">{T('Your agents', 'Tus agentes', 'Ваши агенты')}</h2> : <h3 className="text-[1.3rem]">{T('Your agents', 'Tus agentes', 'Ваши агенты')}</h3>}
-      <Small className="mt-1.5">{T('Claude, ChatGPT, Codex, Cursor and others can research for you and keep this tree up to date, by the same rules.', 'Claude, ChatGPT, Codex, Cursor y otros pueden investigar por vos y mantener este árbol al día, con las mismas reglas.', 'Claude, ChatGPT, Codex, Cursor и другие могут искать за вас и обновлять это древо по тем же правилам.')}</Small>
+  const [list, again] = useList(async () => { const { agents } = await api<{ agents: Agent[] }>('/api/agents'); app.set({ s: { ...kept(), agents: agents.length } }); return agents; }), [busy, setBusy] = useState<string>(), name = T('Your agents', 'Tus agentes', 'Ваши агенты');
+  const all = (
+    <>
+      <Small className={cn(inTab && 'mt-1.5')}>{T('Claude, ChatGPT, Codex, Cursor and others can research for you and keep this tree up to date, by the same rules.', 'Claude, ChatGPT, Codex, Cursor y otros pueden investigar por vos y mantener este árbol al día, con las mismas reglas.', 'Claude, ChatGPT, Codex, Cursor и другие могут искать за вас и обновлять это древо по тем же правилам.')}</Small>
       {!list && <Small className="mt-2">…</Small>}
       {Array.isArray(list) && !list.length && <Small className="mt-2">{T('None yet.', 'Todavía ninguno.', 'Пока ни одного.')}</Small>}
       {Array.isArray(list) && list.map((a) => (
@@ -69,8 +69,9 @@ export function Agents({ inTab = false }: { inTab?: boolean }) {
       ))}
       {!inTab && <p className="mt-1.5"><Button variant="plain" onClick={() => openWindow((close) => <AgentGuide close={close} />)}>{T('How to connect one', 'Cómo conectar uno', 'Как подключить')}</Button></p>}
       <p className="mt-2"><Button variant="plain" onClick={() => openWindow((close) => <Changes close={close} />)}>{T('See what changed, and undo it', 'Ver qué cambió, y deshacerlo', 'Посмотреть и отменить изменения')}</Button></p>
-    </div>
+    </>
   );
+  return inTab ? <div><h2 className="text-[1.9rem]">{name}</h2>{all}</div> : <Section name={name}>{all}</Section>;
 }
 
 function AgentGuide({ close }: { close: () => void }) {
