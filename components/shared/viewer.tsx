@@ -4,10 +4,9 @@ import { type FormEvent, type ReactNode, useMemo, useRef, useState } from 'react
 import { cn } from 'cn';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
-import { Input, NativeSelect, Textarea } from '@/components/ui/input';
+import { Input, Textarea } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Close, Dot, Finder, GRADES, Key, Keys, Leads, Lines, NameButton, Names, OR_FAMILY, Paragraphs, Partly, seatsOf, Small, span, Unsure, Web, Zooms } from '@/components/tree';
@@ -19,26 +18,27 @@ import { Album, albumOf, Cards, Look, PageShot, travelsOf } from '@/components/t
 import { hasMap, MapStage, PlaceList, PlacePanel } from '@/components/tree/places';
 import { AllTalk, type Speaker, TalkAbout, TalkForm } from '@/components/tree/talk';
 import { Timeline } from '@/components/tree/timeline';
-import { Copy, Sure, Windows } from '@/components/windows';
-import { PHOTOS, TREES, typed } from '@/lib/browser';
+import { Windows } from '@/components/windows';
+import { PHOTOS, typed } from '@/lib/browser';
 import { hasRelatives, relatives } from '@/lib/kin.js';
 import { keyOf, whoIs } from '@/lib/people';
 import { notes as notesIn, plain, reason } from '@/lib/plain.js';
 import { best } from '@/lib/proof.js';
-import { count, LANGS, lang, some, T } from '@/lib/say';
-import { PAGES } from '@/lib/shared-tree';
+import { count, lang, T } from '@/lib/say';
 import { useStore } from '@/lib/store';
 import { inside } from '@/lib/talk.js';
-import type { Family, Lang, Link, Note, Person, Picture, Source, Told } from '@/lib/types';
+import type { Family, Link, Note, Person, Picture, Source, Told } from '@/lib/types';
 import { openWindow } from '@/lib/windows';
 import { TakeOutThis } from './found';
+import { shareNow, Sharing, Suggest } from './share';
 import * as tree from './state';
 
 const words = () => ({ tree: T('Tree', 'Árbol', 'Древо', 'Árvore', 'Stammbaum'), proven: GRADES('proven'), family: GRADES('family'), probable: GRADES('probable'), lead: GRADES('lead') });
 const TABS = (): [tree.View, string][] => [['tree', T('Tree', 'Árbol', 'Древо', 'Árvore', 'Stammbaum')], ['people', T('People', 'Personas', 'Люди', 'Pessoas', 'Personen')], ['cousins', T('Relatives', 'Parientes', 'Родня', 'Parentes', 'Verwandte')], ['map', T('Map', 'Mapa', 'Карта', 'Mapa', 'Karte')], ['time', T('Timeline', 'Tiempo', 'Время', 'Linha do tempo', 'Zeitleiste')], ['pictures', T('Photos', 'Fotos', 'Фото', 'Fotos', 'Fotos')], ['stories', T('Stories', 'Historias', 'Истории', 'Histórias', 'Geschichten')]];
 const first = (p: Person) => p.name.split(' ')[0];
 
-export function Viewer({ family }: { family: Family }) {
+/** suggest: this page tells whoever opened a file that it can be kept. The ones for printing or a table don't. */
+export function Viewer({ family, suggest }: { family: Family; suggest: boolean }) {
   const s = useStore(tree.store, (x) => x), me = tree.meIn(s), stage = useRef<HTMLDivElement>(null);
   const eye = me?.id ?? family.root, relatedTo = useMemo(() => hasRelatives(family as never, eye), [family, eye]);
   const full: Partial<Record<tree.View, boolean>> = { tree: true, people: true, cousins: !!family.branches || relatedTo, map: hasMap(family), time: true, pictures: albumOf(family).length > 0, stories: !!(family.stories ?? family.questions) };
@@ -62,7 +62,7 @@ export function Viewer({ family }: { family: Family }) {
           {/* Over a list there is nothing to keep in view, so on a phone the person gets the whole screen. */}
           {aside && <aside key={side ?? 'places'} ref={side ? focus : undefined} tabIndex={-1} onKeyDown={(e) => { if (e.key === 'Escape' && side) tree.go({ side: null }); }} className={cn('relative min-h-0 overflow-y-auto border-l bg-sheet px-5 pt-5 pb-10 outline-none [overflow-wrap:anywhere] phone:border-t phone:border-l-0 phone:border-ink phone:px-4', list && 'phone:absolute phone:inset-0 phone:z-4 phone:border-t-0')}>{aside}</aside>}
         </TabsContent>
-        <Yours />
+        <Foot suggest={suggest} picked={!!side} />
       </Tabs>
       {s.look && <TreeProvider value={inLook}><Look list={s.look.list} i={s.look.i} turn={tree.turn} close={tree.closeLook}><TalkOn key={s.look.i} on={thing(s.look.list[s.look.i])} /></Look></TreeProvider>}
       {s.asking && <WhoAreYou />}
@@ -81,15 +81,21 @@ function Bar({ me }: { me?: Person }) {
       <p className="mr-auto font-heading text-[1.6rem] phone:flex-1 phone:text-[1.45rem]">{title}</p>
       {shared && <Button variant="plain" onClick={() => tree.store.set({ asking: true })}>{me ? T(`You: ${first(me)}`, `Sos ${first(me)}`, `Вы: ${first(me)}`, `Você: ${first(me)}`, `Du: ${first(me)}`) : T('Who are you?', '¿Quién sos?', 'Кто вы?', 'Quem é você?', 'Wer bist du?')}</Button>}
       {(shared || invented) && <Button variant="plain" onClick={() => tree.go({ side: side === 'all' ? null : 'all' })}>{T('Comments', 'Comentarios', 'Комментарии', 'Comentários', 'Kommentare')}{fresh > 0 && <b className="ml-1.5 inline-block rounded-full bg-seal px-2 text-[0.82rem] text-white">{count(fresh)}</b>}</Button>}
-      {shared?.owner ? <Button onClick={() => openWindow((close) => <Sharing close={close} />)}>{T('Sharing', 'Compartido', 'Доступ', 'Compartilhada', 'Geteilt')}</Button> : !shared && !invented && <Button onClick={() => openWindow((close) => <Share close={close} />)}>{T('Share with my family', 'Compartir con mi familia', 'Поделиться с семьёй', 'Compartilhar com minha família', 'Mit meiner Familie teilen')}</Button>}
+      {shared?.owner ? <Button onClick={() => openWindow((close) => <Sharing close={close} />)}>{T('Sharing', 'Compartido', 'Доступ', 'Compartilhada', 'Geteilt')}</Button> : !shared && !invented && <Button onClick={() => void shareNow()}>{T('Share with my family', 'Compartir con mi familia', 'Поделиться с семьёй', 'Compartilhar com minha família', 'Mit meiner Familie teilen')}</Button>}
       <Button variant="plain" onClick={() => openWindow((close) => <TakeOutThis first="print" close={close} />)}>{T('Print or save', 'Imprimir o guardar', 'Распечатать или сохранить', 'Imprimir ou salvar', 'Drucken oder speichern')}</Button>
       {!(invented && location.pathname.includes('/demo')) && <Button variant="plain" className="phone:hidden" onClick={tree.another}>{shared && !shared.owner ? T('Open my own tree', 'Abrir mi propio árbol', 'Открыть своё древо', 'Abrir minha própria árvore', 'Meinen eigenen Stammbaum öffnen') : T('Open another', 'Abrir otro', 'Открыть другое', 'Abrir outra', 'Einen anderen öffnen')}</Button>}
     </div>
   );
 }
 
+/** Below the tree. With somebody open, a phone has no room to spare. */
+function Foot({ suggest, picked }: { suggest: boolean; picked: boolean }) {
+  const invented = useStore(tree.store, (s) => s.invented);
+  if (invented) return <Yours />;
+  return suggest && <Suggest className={cn(picked && 'phone:hidden')} />;
+}
 /** Under the invented family: whoever likes it can have theirs. */
-const Yours = () => useStore(tree.store, (s) => s.invented) && (
+const Yours = () => (
   <div className="flex items-center gap-x-6 gap-y-2 border-t border-ink bg-sheet py-3 pr-3 pl-[1.15rem] phone:block phone:p-2.5">
     <p className="flex-1 text-soft phone:hidden">{T('Nobody here is real. Press anybody, open the map, write a comment: nothing is kept.', 'Nadie acá es real. Tocá a cualquiera, abrí el mapa, escribí un comentario: no se guarda nada.', 'Все здесь вымышлены. Нажмите на любого, откройте карту, напишите комментарий: ничего не сохранится.', 'Ninguém aqui é real. Toque em qualquer pessoa, abra o mapa, escreva um comentário: nada fica guardado.', 'Niemand hier ist echt. Tippe jemanden an, öffne die Karte, schreib einen Kommentar: Nichts wird gespeichert.')}</p>
     <a href="/app/" className={buttonVariants({ size: 'big', className: 'text-[1.25rem] phone:w-full' })}>{T('Start your own tree', 'Empezá tu propio árbol', 'Начать своё древо', 'Comece sua própria árvore', 'Beginne deinen eigenen Stammbaum')}</a>
@@ -312,42 +318,5 @@ function WhoAreYou() {
         )}
       </DialogContent>
     </Dialog>
-  );
-}
-function Share({ close }: { close: () => void }) {
-  const { raw, title } = tree.store.get(), living = Object.values(raw?.people ?? {}).filter((p) => p.living).length, [name, setName] = useState(title), [hide, setHide] = useState(true), [said, setSaid] = useState(''), [busy, setBusy] = useState(false);
-  const make = async () => { setBusy(true); setSaid(T('Locking it…', 'Cifrando…', 'Шифруем…', 'Criptografando…', 'Wird verschlüsselt…')); try { await tree.share(name, hide, setSaid); close(); openWindow((shut) => <Sharing close={shut} />); } catch (e) { setBusy(false); setSaid(tree.say(e)); } };
-  return (
-    <>
-      <DialogTitle>{T('Share with your family', 'Compartir con tu familia', 'Поделиться с семьёй', 'Compartilhar com sua família', 'Mit deiner Familie teilen')}</DialogTitle>
-      <p className="mt-3">{T('You get a private link. Whoever has it can see the tree and comment, without an account.', 'Te da un enlace privado. Quien lo tenga puede ver el árbol y comentar, sin cuenta.', 'Вы получите личную ссылку. Все, у кого она есть, смогут смотреть древо и писать комментарии без регистрации.', 'Você recebe um link privado. Quem tiver o link pode ver a árvore e comentar, sem conta.', 'Du bekommst einen privaten Link. Wer ihn hat, kann den Stammbaum sehen und kommentieren, ohne Konto.')}</p>
-      <p className="mt-3"><Label htmlFor="sh-t">{T('Name of the tree', 'Nombre del árbol', 'Название древа', 'Nome da árvore', 'Name des Stammbaums')}</Label><Input id="sh-t" maxLength={80} value={name} onInput={(e: FormEvent<HTMLInputElement>) => setName(e.currentTarget.value)} /></p>
-      {living > 0 && <Label className="mt-4 flex gap-2.5 font-normal"><Checkbox checked={hide} onCheckedChange={(to) => setHide(to === true)} className="mt-1" /><span>{T(`Only show the names of ${count(living)} people who may be alive, without dates, places, notes or pictures.`, `Mostrar solo el nombre de ${count(living)} personas que pueden estar vivas, sin fechas, lugares, notas ni fotos.`, `Показывать только имена живых (${count(living)} ${some(living, 'человек', 'человека', 'человек')}): без дат, мест, заметок и снимков.`, `Mostrar só o nome de ${count(living)} pessoas que podem estar vivas, sem datas, lugares, notas nem fotos.`, `Von ${count(living)} Personen, die noch leben könnten, nur den Namen zeigen, ohne Daten, Orte, Notizen oder Bilder.`)}</span></Label>}
-      <Small role="alert" className="mt-2">{said}</Small>
-      <DialogFooter><Button variant="plain" onClick={close}>{T('Not now', 'Ahora no', 'Не сейчас', 'Agora não', 'Nicht jetzt')}</Button><Button disabled={busy} onClick={() => void make()}>{T('Create the link', 'Crear el enlace', 'Создать ссылку', 'Criar o link', 'Link erstellen')}</Button></DialogFooter>
-    </>
-  );
-}
-function Sharing({ close }: { close: () => void }) {
-  const shared = useStore(tree.store, (s) => s.shared), [speaks, setSpeaks] = useState<Lang>(lang), [said, setSaid] = useState(''), pick = useRef<HTMLInputElement>(null);
-  const replace = async (f: File) => { setSaid(T('Reading…', 'Leyendo…', 'Читаем…', 'Lendo…', 'Wird gelesen…')); try { await tree.replaceWith(f, setSaid); close(); } catch (e) { setSaid((e as { status?: number }).status === undefined ? T('That is not a GEDCOM file.', 'Ese no es un archivo GEDCOM.', 'Это не файл GEDCOM.', 'Esse não é um arquivo GEDCOM.', 'Das ist keine GEDCOM-Datei.') : tree.say(e)); } };
-  if (!shared) return null;
-  return (
-    <>
-      <DialogTitle>{T('Your tree is shared', 'Tu árbol está compartido', 'Древо открыто для семьи', 'Sua árvore está compartilhada', 'Dein Stammbaum ist geteilt')}</DialogTitle>
-      <p className="mt-3 font-semibold">{T('For your family', 'Para tu familia', 'Для семьи', 'Para sua família', 'Für deine Familie')}</p>
-      {/* The link opens in the language of whoever gets it. */}
-      <Copy key={speaks} value={shared.link(location.origin + PAGES[speaks])} />
-      <p className="mt-2 flex items-center gap-3"><Label htmlFor="sh-l" className="flex-none">{T('They read it in', 'Lo leen en', 'На каком языке', 'Eles leem em', 'Sie lesen ihn auf')}</Label><NativeSelect id="sh-l" value={speaks} onChange={(e) => setSpeaks(e.currentTarget.value as Lang)}>{Object.entries(LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</NativeSelect></p>
-      <p className="mt-5"><b className="font-semibold">{T('Only for you', 'Solo para vos', 'Только для вас', 'Só para você', 'Nur für dich')}</b><br /><span className="text-[0.92rem] text-soft">{T('Opens it on another device as the owner, so you can update or delete it. Keep it somewhere safe: we can\'t recover it.', 'Lo abre en otro dispositivo como dueño, para actualizarlo o borrarlo. Guardalo bien: no podemos recuperarlo.', 'Открывает древо как хозяину: можно обновить или удалить. Сохраните её, восстановить мы не сможем.', 'Abre a árvore em outro aparelho como dono, para atualizar ou apagar. Guarde bem: não conseguimos recuperar.', 'Öffnet ihn auf einem anderen Gerät als Besitzer, zum Aktualisieren oder Löschen. Bewahre ihn sicher auf: Wir können ihn nicht wiederherstellen.')}</span></p>
-      <Copy value={shared.link(tree.base(), { owner: true })} />
-      <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
-        <Input ref={pick} type="file" accept={TREES} hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) void replace(f); e.currentTarget.value = ''; }} />
-        <Button variant="plain" onClick={() => pick.current?.click()}>{T('Replace with a newer file', 'Reemplazar por un archivo más nuevo', 'Заменить новым файлом', 'Substituir por um arquivo mais novo', 'Durch eine neuere Datei ersetzen')}</Button>
-        <Sure ask={T('Delete the tree and every comment? Press again', '¿Borrar el árbol y todos los comentarios? Tocá de nuevo', 'Удалить древо и все комментарии? Нажмите ещё раз', 'Apagar a árvore e todos os comentários? Toque de novo', 'Stammbaum und alle Kommentare löschen? Noch einmal tippen')} work={() => tree.remove().then(close, (e) => tree.say(e))}>{T('Delete it', 'Borrarlo', 'Удалить', 'Apagar', 'Löschen')}</Sure>
-      </div>
-      <Small role="alert" className="mt-2">{said}</Small>
-      <DialogFooter><Button onClick={close}>{T('Done', 'Listo', 'Готово', 'Pronto', 'Fertig')}</Button></DialogFooter>
-    </>
   );
 }

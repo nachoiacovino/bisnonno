@@ -10,10 +10,10 @@ function memory() {
 }
 const setup = () => {
   const store = memory(), api = trees(store), sent = [];
-  globalThis.fetch = async (_, { body }) => { sent.push(body); const { do: what, ...b } = JSON.parse(body); try { return Response.json(await api[what](b)); } catch (e) { if (!(e instanceof No)) throw e; return Response.json({ message: e.message }, { status: e.status }); } };
+  globalThis.fetch = async (_, { body }) => { sent.push(body); const { do: what, ...b } = JSON.parse(body); try { return Response.json(await api[what](b, ME)); } catch (e) { if (!(e instanceof No)) throw e; return Response.json({ message: e.message }, { status: e.status }); } };
   return { store, sent };
 };
-const W = 'w'.repeat(43), V = 'v'.repeat(43);
+const ME = { id: 'somebody' }, W = 'w'.repeat(43), V = 'v'.repeat(43);
 const TREE = { title: 'Prova', data: { people: { p1: { id: 'p1', name: 'Rosa Prova' } } } };
 const status = (n) => (e) => e.status === n;
 
@@ -63,9 +63,9 @@ test('comments sent at the same moment all arrive', async () => {
 
 test('wrong sizes and shapes are refused', async () => {
   const api = trees(memory()), ok = { tree: 'abc', gate: W, owner: V };
-  for (const b of [{}, { ...ok, tree: 'a b' }, { ...ok, tree: 'x'.repeat(4_000_001) }, { ...ok, gate: 'short' }, { ...ok, owner: { length: 43 } }]) await assert.rejects(api.create(b), status(400));
+  for (const b of [{}, { ...ok, tree: 'a b' }, { ...ok, tree: 'x'.repeat(4_000_001) }, { ...ok, gate: 'short' }, { ...ok, owner: { length: 43 } }]) await assert.rejects(api.create(b, ME), status(400));
   await assert.rejects(api.open({ id: '../x', gate: W }), status(400));
-  const { id } = await api.create(ok);
+  const { id } = await api.create(ok, ME);
   await assert.rejects(api.open({ id }), status(404));
   await assert.rejects(api.note({ id, gate: W, data: 'x'.repeat(12_001), writer: W }), status(400));
 });
@@ -159,7 +159,7 @@ test('somebody alive shows where they were born only when the file says so, and 
 });
 
 test('a full tree can be replaced by another full one, and the old pictures leave', async () => {
-  const { store } = setup(), api = trees(store), gate = 'g'.repeat(43), owner = 'o'.repeat(43), { id } = await api.create({ tree: 'x', gate, owner }), fill = async (n) => { const out = []; for (let i = 0; i < n; i++) out.push((await api.picture({ id, gate, owner, data: 'p' })).pic); return out; };
+  const { store } = setup(), api = trees(store), gate = 'g'.repeat(43), owner = 'o'.repeat(43), { id } = await api.create({ tree: 'x', gate, owner }, ME), fill = async (n) => { const out = []; for (let i = 0; i < n; i++) out.push((await api.picture({ id, gate, owner, data: 'p' })).pic); return out; };
   const old = await fill(MAX_PICS);
   await api.replace({ id, gate, owner, tree: 'x', pics: old });
   const now = await fill(MAX_PICS);
@@ -203,4 +203,16 @@ test('what somebody told their agent about a proof stays in the account', () => 
   const { data } = forFamily({ version: 1, root: 'a', people: { a: { id: 'a', name: 'Rosa', sources: [] }, b: { id: 'b', name: 'Antonio', sources: [] } }, links: [{ child: 'a', parent: 'b', grade: 'proven', why: 'The act', sources: [], via: { by: 'Tester', said: 'Yes, my aunt showed me' } }], sources: {}, tasks: [] });
   assert.equal(data.links[0].said, 'proven');
   assert.doesNotMatch(JSON.stringify(data), /Tester|aunt/);
+});
+
+test('a new link needs an account, and the ones from before that go on as they were', async () => {
+  const { store } = setup(), api = trees(store), gate = 'g'.repeat(43), owner = 'o'.repeat(43);
+  for (const nobody of [null, undefined]) await assert.rejects(api.create({ tree: 'x', gate, owner }, nobody), status(401));
+  assert.equal(store.files.size, 0);
+  const { id } = await api.create({ tree: 'x', gate, owner }, ME), mine = { id, gate, owner };
+  // Nobody says who they are in any of these: the owner's link is enough.
+  await api.note({ id, gate, data: 'hi', writer: W }); await api.replace({ ...mine, tree: 'y' }); await api.note({ ...mine, data: 'answer', writer: V });
+  assert.deepEqual([(await api.open({ id, gate })).tree, (await api.notes({ id, gate })).notes.length], ['y', 2]);
+  await api.remove(mine);
+  assert.equal(store.files.size, 0);
 });

@@ -1,6 +1,6 @@
 import { whole } from '@/lib/server/request';
 import { MAX_TREE, No, trees } from '@/lib/trees';
-import { mailer, stores } from '@/lib/server/wired';
+import { app, mailer, stores } from '@/lib/server/wired';
 
 let made: ReturnType<typeof trees>;
 const api = () => (made ??= trees(stores().shared, stores().pictures, (id, owns) => mailer().wrote(id, owns)));
@@ -24,7 +24,8 @@ export async function POST(r: Request) {
     const { do: what, ...body } = await request.json().catch(() => { throw new No(400, 'Broken message'); });
     if (typeof what !== 'string' || !Object.hasOwn(api(), what)) throw new No(400, 'Unknown action');
     if (LIMITS[what] && tooMany(`${what} ${clientAddress}`, LIMITS[what])) throw new No(429, 'Too many in an hour. Try again later');
-    return answer(await api()[what as keyof typeof made](body));
+    if (what === 'create') return answer(await api().create(body, await app().userOf(request, url)));
+    return answer(await api()[what as Exclude<keyof typeof made, 'create'>](body));
   } catch (e) {
     if (e instanceof No) return answer({ message: e.message }, e.status);
     console.error('trees:', e instanceof Error ? `${e.name}: ${e.message}` : 'failed');

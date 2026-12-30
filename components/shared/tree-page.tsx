@@ -36,7 +36,7 @@ export function TreePage({ lang, header, intro, footer, then, demo = false, chil
     // With a tree open, the page where it says so is behind it.
     else if (had) openWindow((close) => <Problem text={r.problem} close={close} />);
   };
-  const wake = useEffectEvent(() => { if (demo) void tree.tryIt(true); else tree.wake(lang); }), dropped = useEffectEvent((f: File) => { void read(f); });
+  const wake = useEffectEvent(() => { if (demo) void tree.tryIt(true); else void tree.wake(lang).then(async (x) => { if (x === 'apart') await (await import('./share')).shareApart(); }); }), dropped = useEffectEvent((f: File) => { void read(f); });
   useExternalSync(() => {
     const over = (e: DragEvent) => { e.preventDefault(); setDropping(true); }, out = (e: DragEvent) => { if (!e.relatedTarget) setDropping(false); };
     const drop = (e: DragEvent) => { e.preventDefault(); setDropping(false); const f = e.dataTransfer?.files[0]; if (f) dropped(f); };
@@ -52,7 +52,7 @@ export function TreePage({ lang, header, intro, footer, then, demo = false, chil
     addEventListener('dragover', over); addEventListener('dragleave', out); addEventListener('drop', drop); addEventListener('hashchange', opened); addEventListener('popstate', tree.back); addEventListener('click', cross); document.addEventListener('visibilitychange', tree.catchUp);
     return () => { removeEventListener('dragover', over); removeEventListener('dragleave', out); removeEventListener('drop', drop); removeEventListener('hashchange', opened); removeEventListener('popstate', tree.back); removeEventListener('click', cross); document.removeEventListener('visibilitychange', tree.catchUp); };
   }, [], 'dom');
-  if (family) return <main id="main" className="h-dvh overflow-hidden"><Viewer family={family} /></main>;
+  if (family) return <main id="main" className="h-dvh overflow-hidden"><Viewer family={family} suggest={!then} /></main>;
   return (
     <>
     {/* data-opening is on the page while a family's link opens: see about.tsx and visit() in state.tsx. */}

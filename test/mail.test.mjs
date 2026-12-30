@@ -10,7 +10,7 @@ async function family(t, lang) {
   const w = await world(); t.after(w.close);
   const ana = await w.person('ana@example.com'), via = async (what, b) => w.shared[what](b), key = secret(), owner = secret(), mine = new Shared({ id: 'none', key, owner, via });
   await mine.notes().catch(() => {});
-  const { id } = await w.shared.create({ tree: 'x', gate: mine.keys.gate, owner }), share = { id, key, owner, title: 'The Provas', version: 1, pics: {}, ...(lang && { lang }) };
+  const { id } = await w.shared.create({ tree: 'x', gate: mine.keys.gate, owner }, { id: 'somebody' }), share = { id, key, owner, title: 'The Provas', version: 1, pics: {}, ...(lang && { lang }) };
   mine.id = id;
   await ana.post('share', { share });
   const aunt = new Shared({ id, key, via });

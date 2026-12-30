@@ -55,8 +55,11 @@ test('a page can only say what is on the list', async (t) => {
   assert.equal((await w.counted()).length, 1);
   say({ name: 'tree_opened', path, people: '1-50', program: 'Gramps' });
   assert.equal((await w.counted()).length, 2);
+  for (const x of [{ name: 'link_asked', account: 'no' }, { name: 'tree_to_account', why: 'link', step: 'going' }, { name: 'account_suggested', how: 'closed' }]) say({ ...x, path });
+  for (const x of [{ name: 'link_asked', account: 'ana@example.com' }, { name: 'tree_to_account', why: 'link', step: 'going', name_of: 'Rosa' }]) say({ ...x, path });
+  assert.equal((await w.counted()).length, 5);
   say({ name: 'family_link_opened', path }, { 'sec-gpc': '1' }); say({ name: 'screen_view', path }, { 'user-agent': 'Mozilla/5.0 HeadlessChrome/140' });
-  assert.equal((await w.counted()).length, 2);
+  assert.equal((await w.counted()).length, 5);
 });
 
 test('every answer is one of a few fixed words', () => {

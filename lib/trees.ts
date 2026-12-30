@@ -58,7 +58,9 @@ export function trees(store: Store, pics: Store = store, wrote?: (id: string, ow
   const open = (n: Note) => ({ id: n.id, at: n.at, data: n.data, ...(n.own && { own: n.own }) });
 
   return {
-    async create(b: Record<string, unknown>) {
+    /** A new link needs an account, so whoever makes one can be reached. Those made before that keep working, and nothing else asks for one. */
+    async create(b: Record<string, unknown>, user: { id: string } | null) {
+      if (!user) throw new No(401, 'A link needs an account');
       const data = text(b.tree, MAX_TREE, 'tree'), id = randomBytes(12).toString('base64url'), now = new Date().toISOString();
       const m: Meta = { gate: hash(token(b.gate, 'key')), owner: hash(token(b.owner, 'owner')), made: now, changed: now, notes: [] };
       await store.put(tree(id), data);

@@ -1,4 +1,4 @@
-// The family tree page: opens a file here, and shares it encrypted when asked to. What it knows and what can be done with it. The screens are next to this.
+// The family tree page: opens a file here, takes it to an account when asked to, and opens the links of shared trees. What it knows and what can be done with it. The screens are next to this.
 import { asUrl, counted, kindOf, mem, shrink } from '@/lib/browser';
 import { freshTree } from '@/lib/fan.js';
 import { relation } from '@/lib/kin.js';
@@ -12,10 +12,13 @@ import { PAGES, type Shared } from '@/lib/shared-tree';
 import { createStore, once } from '@/lib/store';
 import { ready } from './parts';
 import type { Family, Lang, NewNote, Note, Person, Picture, Report } from '@/lib/types';
+import { type Did, leave, taken, waiting, type Waiting, type Why } from '@/lib/waiting';
 
 export type View = 'tree' | 'people' | 'cousins' | 'map' | 'time' | 'pictures' | 'stories';
 type Files = Map<string, Uint8Array<ArrayBuffer>>;
 interface Known { id: string; key: string; owner?: string; title: string }
+/** Who came in on this browser, and how many people the tree in their account has. */
+export interface Who { email: string | null; people: number }
 type Failure = Error & { status?: number };
 
 interface State {
@@ -36,9 +39,13 @@ interface State {
   me: string | undefined;
   /** The account behind this link changes the tree, so nothing is merged here. */
   account: boolean;
+  /** The file it came from, and what was put right since, for taking the tree to an account. */
+  file: File | null; did: Did[];
+  /** undefined until we ask. */
+  who?: Who;
   problem: string; mine: Known[]; asking: boolean;
 }
-const NOTHING = { raw: null, title: '', shared: null, notes: [], view: 'tree', side: null, look: null, invented: false, files: new Map(), start: null, root: null, kept: false, me: undefined, account: false, asking: false } satisfies Partial<State>;
+const NOTHING = { raw: null, title: '', shared: null, notes: [], view: 'tree', side: null, look: null, invented: false, files: new Map(), start: null, root: null, kept: false, me: undefined, account: false, asking: false, file: null, did: [] } satisfies Partial<State>;
 export const store = createStore<State>({ ...NOTHING, problem: '', mine: [] });
 const { get, set } = store;
 
@@ -75,6 +82,7 @@ export const say = (e: unknown) => {
   const { message, status } = e as Failure;
   return /too many pictures/.test(message) ? T('A tree can have up to 600 pictures.', 'Un árbol puede tener hasta 600 imágenes.', 'В древе может быть не больше 600 изображений.', 'Uma árvore pode ter até 600 imagens.', 'Ein Stammbaum kann bis zu 600 Bilder haben.')
     : status === 0 ? T('You seem to be offline.', 'Parece que no hay conexión.', 'Похоже, нет интернета.', 'Parece que você está sem internet.', 'Du scheinst offline zu sein.')
+    : status === 401 ? T('Sign in first, and then make the link.', 'Entrá primero, y después creá el enlace.', 'Сначала войдите, потом создайте ссылку.', 'Entre primeiro e depois crie o link.', 'Melde dich zuerst an und erstelle dann den Link.')
     : status === 429 ? T('Too many in an hour. Try again later.', 'Demasiados en una hora. Probá más tarde.', 'Слишком много за час. Попробуйте позже.', 'Muitos em uma hora. Tente mais tarde.', 'Zu viele in einer Stunde. Versuch es später noch einmal.')
     : status === 413 || /Wrong tree/.test(message) ? T('This tree is too big to share.', 'Este árbol es demasiado grande para compartir.', 'Это древо слишком большое, чтобы им поделиться.', 'Esta árvore é grande demais para compartilhar.', 'Dieser Stammbaum ist zu groß zum Teilen.')
     : T('It didn\'t work. Try again in a minute.', 'No funcionó. Probá en un minuto.', 'Не получилось. Попробуйте через минуту.', 'Não funcionou. Tente de novo em um minuto.', 'Es hat nicht geklappt. Versuch es in einer Minute noch einmal.');
@@ -98,7 +106,7 @@ export const leaveLook = (to: { view?: View; side?: string | null }) => { histor
 export const startFrom = (id: string) => { set({ root: id }); go({ view: 'tree' }); };
 
 export function home() { set({ ...NOTHING, mine: known() }); }
-export const another = () => { history.pushState(null, '', page()); home(); };
+export const another = () => { void taken(); history.pushState(null, '', page()); home(); };
 export const forget = (id: string) => { mem.set('trees', known().filter((x) => x.id !== id)); set({ mine: known() }); };
 const keep = () => { const s = shared(); mem.set('trees', [{ id: s.id, key: s.key, owner: s.owner, title: get().title }, ...known().filter((x) => x.id !== s.id)]); };
 
@@ -115,16 +123,18 @@ export function openPicture(p: Picture): string | Promise<string> {
 }
 
 // Ways in
-export async function load(file: File): Promise<{ report: Report } | { problem: string }> {
+/** again: it was open before they went to sign in, so it isn't a new one. */
+export async function load(file: File, again = false): Promise<{ report: Report } | { problem: string }> {
   if (get().shared) history.pushState(null, '', page());
   set({ problem: T('Reading…', 'Leyendo…', 'Читаем…', 'Lendo…', 'Wird gelesen…') });
   try {
     const { readWithPictures } = await ready.reader(), { data, report, files } = (await readWithPictures(new Uint8Array(await file.arrayBuffer()), file.name)) as unknown as { data: Family; report: Report; files: Files };
     for (const u of urls.values()) URL.revokeObjectURL(u);
     urls.clear(); freshTree();
-    set({ ...NOTHING, problem: '', raw: withScans(data), root: data.root, files, title: file.name.replace(/\.\w+$/, '').replace(/[_-]+/g, ' ') });
+    set({ ...NOTHING, problem: '', raw: withScans(data), root: data.root, files, file, title: file.name.replace(/\.\w+$/, '').replace(/[_-]+/g, ' ') });
     history.pushState(here(), '');
-    counted('tree_opened', { people: size(report.people), program: report.program ?? 'none' });
+    void askWho();
+    if (!again) counted('tree_opened', { people: size(report.people), program: report.program ?? 'none' });
     return { report };
   } catch (e) {
     const { message } = e as Error;
@@ -145,10 +155,20 @@ export async function tryIt(stay = false) {
   if (stay) history.replaceState(here(), ''); else history.pushState(here(), '');
 }
 /** Opens what the address says. Until it's open, or it can't be, the page only says that it's opening. */
-export async function visit() { try { await arrive(); } finally { delete document.documentElement.dataset.opening; } }
-async function arrive() {
+export async function visit() { try { return await arrive(); } finally { delete document.documentElement.dataset.opening; } }
+/** Says 'apart' when they came back from their account to make a link only for this tree. */
+async function arrive(): Promise<'apart' | undefined> {
   const s = location.hash.length > 1 ? ((await ready.vault()).Shared.from(location.hash) as Shared | null) : null;
-  if (!s) { if (!get().raw) set({ mine: known() }); return; }
+  if (!s) {
+    if (get().raw) return;
+    set({ mine: known() });
+    const apart = location.hash === '#apart', w = await waiting();
+    if (apart) history.replaceState(null, '', page());
+    // They may have chosen another file in the meantime.
+    if (!w || get().raw || get().problem) return;
+    document.documentElement.dataset.opening = '';
+    return (await reopen(w)) && apart ? 'apart' : undefined;
+  }
   document.documentElement.dataset.opening = '';
   // The drawing comes together with the tree, not after it.
   void ready.viewer();
@@ -167,6 +187,33 @@ async function arrive() {
     const { status, name } = e as Failure;
     set({ problem: status === 404 || name === 'OperationError' ? T('This link doesn\'t open a tree. Check that it\'s complete, or ask for it again. It may have been deleted.', 'Este enlace no abre ningún árbol. Fijate que esté completo, o pedilo de nuevo. Puede que lo hayan borrado.', 'По этой ссылке древо не открывается. Проверьте, что она скопирована целиком, или попросите прислать её ещё раз. Возможно, древо удалили.', 'Este link não abre nenhuma árvore. Veja se está completo ou peça de novo. Talvez tenha sido apagado.', 'Dieser Link öffnet keinen Stammbaum. Prüfe, ob er vollständig ist, oder lass ihn dir noch einmal schicken. Vielleicht wurde er gelöscht.') : say(e) });
   }
+}
+
+// To an account and back
+/** Asks each time, because they can come in or leave in another tab. Without an answer it's as if they hadn't come in, and Google finds out. */
+export async function askWho(): Promise<Who> {
+  let who: Who = { email: null, people: 0 };
+  try { const r = await fetch('/api/app/me/', { signal: AbortSignal.timeout(5000) }); if (r.ok) who = (await r.json()) as Who; } catch { /* nobody, then */ }
+  set({ who });
+  return who;
+}
+/** Takes the open tree to their account: the app picks it up there (components/app/arriving.tsx). Throws when this browser can't keep it on the way. */
+export async function toAccount(why: Why) {
+  const { file, root, did, title, who } = get();
+  if (!file) throw new Error('No file is open');
+  await leave({ why, file: await file.arrayBuffer(), name: file.name, title, root, did, from: location.pathname });
+  // The app opens in the language of this page, unless they chose one there.
+  try { if (/^(en|es|ru)$/.test(lang) && !navigator.language.toLowerCase().startsWith(lang)) localStorage.setItem('bisnonno-lang', localStorage.getItem('bisnonno-lang') ?? lang); } catch { /* it opens in the browser's */ }
+  counted('tree_to_account', { why, step: 'going' });
+  location.assign(who?.email ? '/app/' : '/api/app/google/');
+}
+/** The tree as it was when they left to sign in. */
+async function reopen(w: Waiting) {
+  if ('problem' in await load(new File([w.file], w.name), true)) return false;
+  for (const x of w.did) try { set({ raw: await change((t, rules) => { if (x.what === 'merge') rules.merge(t, { keep: x.a, drop: x.b }); else rules.apart(t, { a: x.a, b: x.b }); }) }); } catch (e) { console.error(e); }
+  freshTree();
+  set({ title: w.title, did: w.did, ...(w.root && get().raw?.people[w.root] && { root: w.root }) });
+  return true;
 }
 
 // Who is looking, and what they write
@@ -247,6 +294,7 @@ export async function share(name: string, hide: boolean, tell: (x: string) => vo
   set({ title, shared: s, raw: withScans(data), start: data.root, root: data.root, notes: [] });
   keep();
   history.replaceState(here(), '', s.link(base()));
+  void taken();
 }
 /** A newer file takes the place of the old one, but it rarely brings what was added here. */
 function carry(data: Family) {
@@ -285,10 +333,11 @@ export const joiner = {
   async merge(stays: string, goes: string) {
     const was = get(), before = same(), next = await change((t, { merge }) => { merge(t, { keep: stays, drop: goes }); }), from = (id: string | null) => (id === goes ? stays : id);
     await put(next, from(before.root), from(was.root));
+    set({ did: [...was.did, { what: 'merge', a: stays, b: goes }] });
     if (was.side === goes) set({ side: stays });
-    return async () => { await put(before, was.start, was.root); };
+    return async () => { await put(before, was.start, was.root); set({ did: was.did }); };
   },
-  async apart(a: string, b: string) { const { start, root } = get(); await put(await change((t, rules) => { rules.apart(t, { a, b }); }), start, root); },
+  async apart(a: string, b: string) { const { start, root, did } = get(); await put(await change((t, rules) => { rules.apart(t, { a, b }); }), start, root); set({ did: [...did, { what: 'apart', a, b }] }); },
   say: (e: unknown) => ((e as Failure).status === undefined ? plain((e as Error).message, lang) ?? '' : say(e)),
 };
 /** Whoever opened a file, or owns the link of one, can put it right. */
@@ -311,4 +360,4 @@ export function back(e: PopStateEvent) {
   const list = family().pictures ?? [];
   set({ view: to.view, side: to.side ?? null, look: to.look != null && list[to.look] ? { list, i: to.look } : null });
 }
-export function wake(l: Lang) { sayIn(l); void visit(); }
+export function wake(l: Lang) { sayIn(l); return visit(); }

@@ -176,3 +176,33 @@ test('a big tree is kept packed, travels light, and can still be changed and und
   // Whoever doesn't say they can unpack it gets it as it is.
   assert.equal(await ask({ 'accept-encoding': 'gzip, br' }).text(), text);
 });
+
+test('the tree\'s page hears who came in and how much their account has, and nothing else', async (t) => {
+  const w = await start(t), ana = await w.person('ana@example.com');
+  assert.deepEqual([(await w.call('me')).status, (await w.call('me')).body], [200, { email: null, people: 0 }]);
+  assert.deepEqual((await ana.get('me')).body, { email: 'ana@example.com', people: 0 });
+  await ana.post('import', { file: Buffer.from('0 HEAD\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Rosa /Prova/\n0 TRLR\n').toString('base64'), name: 'a.ged' });
+  assert.deepEqual((await ana.get('me')).body, { email: 'ana@example.com', people: 1 });
+  // A link needs an account: this is what lib/trees.ts asks before it makes one.
+  const asks = (cookie) => w.app.userOf(new Request('https://x.example/api/trees/', { headers: { cookie } }));
+  assert.equal((await asks(ana.cookie)).email, 'ana@example.com');
+  for (const cookie of ['', '__Host-bisnonno=nobody']) assert.equal(await asks(cookie), null);
+});
+
+test('a tree that was open before signing in arrives as it was: who it starts from, and who was joined', async (t) => {
+  const w = await start(t), ana = await w.person('ana@example.com');
+  const text = ['0 HEAD', '1 CHAR UTF-8', ...['Rosa', 'Rosa', 'Bea', 'Bea', 'Ugo'].flatMap((n, i) => [`0 @I${i + 1}@ INDI`, `1 NAME ${n} /Prova/`, '1 BIRT', '2 DATE 1881', '1 DEAT']), '0 TRLR'].join('\n'), file = Buffer.from(text).toString('base64');
+  // The browser reads the same file by itself, and what it says goes by its numbers.
+  const { readTree } = await import('../lib/import.js'), here = (await readTree(Buffer.from(text), 'a.ged')).data, [r1, r2, b1, b2, ugo] = Object.keys(here.people);
+  const did = [{ what: 'merge', a: r1, b: r2 }, { what: 'apart', a: b1, b: b2 }, { what: 'merge', a: ugo, b: 'p999' }, { what: 'forget', a: ugo }, null];
+  assert.equal((await ana.post('import', { file, name: 'a.ged', root: ugo, did })).status, 200);
+  const { family } = await ana.state();
+  assert.deepEqual([Object.keys(family.people), family.root], [[r1, b1, b2, ugo], ugo]);
+  assert.ok(family.people[b1].not.length && family.people[b2].not.length);
+  // It's one change, and a tree that is there already never goes away without a yes.
+  assert.equal((await ana.get('changes')).body.changes.length, 1);
+  assert.equal((await ana.post('import', { file, name: 'a.ged', root: '__proto__', did: 'x' })).status, 400);
+  assert.equal(Object.keys((await ana.state()).family.people).length, 4);
+  assert.equal((await ana.post('import', { file, name: 'a.ged', replace: true, root: '__proto__', did: 'x' })).status, 200);
+  assert.equal(Object.keys((await ana.state()).family.people).length, 5);
+});

@@ -20,11 +20,13 @@ import { count, inApp as T, lang, LANGS } from '@/lib/say';
 import { createStore, useStore } from '@/lib/store';
 import { inside as cameIn, threads } from '@/lib/talk.js';
 import type { Family, Lang, Note, Person } from '@/lib/types';
+import type { Waiting } from '@/lib/waiting';
 import { openWindow } from '@/lib/windows';
 import { apart, forFamily, secret, settle, Shared as Vault, standing } from '@/lib/vault.js';
 import { chosen, online, speak } from '@/lib/words.js';
 import { PAGES, type Shared } from '@/lib/shared-tree';
 import { Agents, AgentTab, Tick } from './agents';
+import { arrive, Arriving, expect, useArriving, useBack } from './arriving';
 import { Download } from './download';
 import { Section, SignedIn } from './section';
 import { Code } from './steps';
@@ -165,9 +167,10 @@ const host: Host = {
 };
 
 // Windows
-const shareNow = () => { openWindow((close) => (kept().share ? <Links close={close} /> : <Share close={close} />)); };
-function Share({ close }: { close: () => void }) {
-  const ourFamily = T('Our family', 'Nuestra familia', 'Наша семья'), [name, setName] = useState(ourFamily), [said, setSaid] = useState(''), [busy, setBusy] = useState(false);
+const shareNow = (title?: string) => { openWindow((close) => (kept().share ? <Links close={close} /> : <Share title={title} close={close} />)); };
+/** title: what they called it before it came here. */
+function Share({ title: called, close }: { title?: string; close: () => void }) {
+  const ourFamily = T('Our family', 'Nuestra familia', 'Наша семья'), [name, setName] = useState(called ?? ourFamily), [said, setSaid] = useState(''), [busy, setBusy] = useState(false);
   const make = async () => {
     setBusy(true); setSaid(T('Locking it…', 'Cifrando…', 'Шифруем…')); sharing = true;
     try {
@@ -258,7 +261,7 @@ function FamilyTab() {
       {here.length > 0 && <Small className="mb-3">{T('Already here: ', 'Ya entraron: ', 'Уже здесь: ')}<Names people={here} see={see} /></Small>}
       {!!agents && wait && <div className="mb-4 bg-sheet px-3.5 py-3"><p>{T('Your AI can go through these with you, and fix the tree:', 'Tu IA puede repasarlos con vos, y corregir el árbol:', 'Ваш ИИ может разобрать их вместе с вами и исправить древо:')}</p><Code text={T('Read what my family wrote in Bisnonno, and let\'s fix what\'s wrong.', 'Leé lo que escribió mi familia en Bisnonno, y corrijamos lo que esté mal.', 'Прочитай, что написала моя семья в Bisnonno, и давай исправим ошибки.')} /></div>}
       <AllTalk notes={notes} by={by} empty={<p className="mb-4">{share ? T('Nobody has written yet. Whoever opens the link says who they are, and can comment on anybody.', 'Todavía no escribió nadie. Quien abre el enlace dice quién es, y puede comentar sobre cualquiera.', 'Пока никто не написал. Каждый, кто откроет ссылку, говорит, кто он, и может написать о ком угодно.') : T('Share the tree and your family can tell you what they know about each person, and what is wrong.', 'Compartí el árbol y tu familia puede contarte lo que sabe de cada persona, y qué está mal.', 'Поделитесь древом, и семья расскажет, что знает о каждом и где ошибки.')}</p>} />
-      {root && <p className="mt-5"><Button variant={notes.length ? 'line' : undefined} onClick={shareNow}>{share ? T('See the link', 'Ver el enlace', 'Показать ссылку') : t.share}</Button></p>}
+      {root && <p className="mt-5"><Button variant={notes.length ? 'line' : undefined} onClick={() => shareNow()}>{share ? T('See the link', 'Ver el enlace', 'Показать ссылку') : t.share}</Button></p>}
     </>
   );
 }
@@ -268,7 +271,7 @@ function AboutThem({ p }: { p: Person }) {
 }
 const extras: Extras = {
   useFresh: () => useStore(ours, (x) => x.notes.filter((n) => n.at > x.read && n.is !== 'me' && !n.own).length),
-  Top: function Top() { const share = useStore(app, (x) => x.s?.share), root = useStore(app, (x) => x.s?.family.root); return root && <Button variant="nav" onClick={shareNow}>{share ? t.shared : t.share}</Button>; },
+  Top: function Top() { const share = useStore(app, (x) => x.s?.share), root = useStore(app, (x) => x.s?.family.root); return root && <Button variant="nav" onClick={() => shareNow()}>{share ? t.shared : t.share}</Button>; },
   More: function More() { const share = useStore(app, (x) => x.s?.share); return share && <li><a href={linkTo(share, { owner: true })} target="_blank" className="underline underline-offset-[0.2em] hover:text-stamp">{T('See it as your family does', 'Verlo como tu familia', 'Посмотреть, как видит семья')}</a></li>; },
   Family: FamilyTab,
   Comments: AboutThem,
@@ -310,17 +313,25 @@ function AccountSettings() {
 // Coming in
 const WHY = (why: string) => ({ cancelled: T('You closed Google before finishing. Nothing was saved.', 'Cerraste Google antes de terminar. No se guardó nada.', 'Вы закрыли Google, не закончив вход. Ничего не сохранено.'), many: T('Too many tries. Wait an hour.', 'Demasiados intentos. Esperá una hora.', 'Слишком много попыток. Подождите час.'), link: T('That link was used already, or it has expired. Come in with Google instead.', 'Ese enlace ya se usó, o venció. Entrá con Google.', 'Эта ссылка уже использована или устарела. Войдите через Google.'), other: T('That email already belongs to another account here.', 'Ese email ya es de otra cuenta acá.', 'Этот адрес уже относится к другому аккаунту.') } as Record<string, string>)[why] ?? T('Google didn\'t let you in. Try again in a minute.', 'Google no te dejó entrar. Probá en un minuto.', 'Google не пустил вас. Попробуйте через минуту.');
 function Door({ why }: { why?: string }) {
+  const back = useBack();
   return (
     <DoorPage home>
       <h1 className="mb-4 text-[2.6rem]">{T('Find the people you come from', 'Encontrá a la gente de la que venís', 'Найдите людей, от которых вы произошли')}</h1>
       <p>{T('Bring the family tree you already have, or connect Claude, ChatGPT or another AI and start from what you remember. It\'s free.', 'Traé el árbol que ya tenés, o conectá Claude, ChatGPT u otra IA y empezá por lo que recordás. Es gratis.', 'Загрузите готовое древо или подключите Claude, ChatGPT или другой ИИ и начните с того, что помните. Это бесплатно.')}</p>
       {why && <p role="alert" className="mt-3 bg-wash px-3.5 py-3">{WHY(why)}</p>}
+      {back && <p className="mt-3 bg-ground px-3.5 py-3">{T('The file you opened goes into your account when you come in.', 'El archivo que abriste pasa a tu cuenta cuando entres.', 'Открытый вами файл попадёт в аккаунт, когда вы войдёте.')} <a className="underline underline-offset-[0.2em] hover:text-stamp" href={back}>{T('Go back to it', 'Volver al archivo', 'Вернуться к нему')}</a></p>}
       <GoogleButton />
       {IN_X.test(navigator.userAgent) && <ForComputer />}
       <p className="mb-4"><a className="underline underline-offset-[0.2em] hover:text-stamp" href={PAGES[lang]}>{T('Or look at a tree without an account', 'O mirá un árbol sin crear una cuenta', 'Или посмотрите древо без регистрации')}</a></p>
       <Small>{T('We only get your email address from Google. We store your tree so you can open it anywhere, and so the agent you connect can work on it. ', 'De Google recibimos solo tu email. Guardamos tu árbol para que lo abras en cualquier lado, y para que trabaje en él el agente que conectes. ', 'От Google мы получаем только ваш адрес почты. Древо хранится у нас, чтобы вы могли открыть его где угодно, а подключённый вами агент мог с ним работать. ')}<a className="underline underline-offset-[0.2em]" href={lang === 'es' ? '/es/privacidad/' : '/privacy/'}>{T('What we keep', 'Qué guardamos', 'Что мы храним (на английском)')}</a>.<br /><OtherLanguages />{REPO && <>{T(' Rather keep it at home? ', ' ¿Preferís tenerlo en casa? ', ' Хотите хранить всё у себя? ')}<a className="underline underline-offset-[0.2em]" href={REPO}>{T('Run it on your computer', 'Usalo en tu computadora', 'Запустите на своём компьютере')}</a>{T(', for free.', ', gratis.', ', это бесплатно.')}</>}</Small>
     </DoorPage>
   );
+}
+
+/** The tree they had open is in their account now, and so is what they came for. */
+function landed(w: Waiting) {
+  if (w.why === 'link') shareNow(w.title);
+  else app.set({ note: T('Your tree is saved. Sign in on any device and it\'s there.', 'Tu árbol está guardado. Entrá desde cualquier dispositivo y ahí está.', 'Древо сохранено. Войдите с любого устройства, и оно будет там.') });
 }
 
 let begun = false;
@@ -332,7 +343,9 @@ async function begin() {
   if (why || once) history.replaceState(null, '', location.pathname);
   if (once) await fetch(at('/api/enter'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ link: once }) }).then((r) => { if (!r.ok) why = 'link'; }, () => {});
   if (why) ours.set({ why });
+  await expect();
   await start(host);
+  await arrive(landed);
   document.addEventListener('visibilitychange', () => { void look(); if (!document.hidden && family) void told().then((notes) => ours.set({ notes }), () => {}); });
   addEventListener('focus', () => void look());
   // Now and then, only while somebody is looking, and an agent is connected or about to be.
@@ -341,7 +354,8 @@ async function begin() {
   setInterval(() => { if (empty) void look(); }, 4000);
 }
 export default function OnlineApp() {
-  const { door, why } = useStore(ours, (x) => x);
+  const { door, why } = useStore(ours, (x) => x), comes = useArriving();
   useExternalSync(() => { void begin(); }, [], 'servidor');
-  return door ? <Door why={why} /> : <App extras={extras} />;
+  if (door) return <Door why={why} />;
+  return comes ? <Arriving then={landed} /> : <App extras={extras} />;
 }
