@@ -17,9 +17,10 @@ export const metadata: Metadata = { metadataBase: new URL(SITE), title: NAME, ic
 export const hidden: Metadata = { title: NAME, robots: 'noindex', referrer: 'no-referrer' };
 
 /** The look somebody chose is put on before anything is drawn. pass is for a page that only runs the scripts that carry it. */
-export const Html = ({ lang, pass, children }: { lang: Lang; pass?: string; children: ReactNode }) => (
+/** quiet: nothing on it is counted, not even that it was opened. */
+export const Html = ({ lang, pass, quiet = !!pass, children }: { lang: Lang; pass?: string; quiet?: boolean; children: ReactNode }) => (
   <html lang={lang} suppressHydrationWarning>
-    <head><script nonce={pass} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: lookScript(NIGHT) }} />{!pass && <script src="/usage.js" async />}</head>
+    <head><script nonce={pass} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: lookScript(NIGHT) }} />{!quiet && <script src="/usage.js" async />}</head>
     <body className="antialiased">{children}</body>
   </html>
 );

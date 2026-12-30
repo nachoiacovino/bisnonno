@@ -43,9 +43,11 @@ interface State {
   file: File | null; did: Did[];
   /** undefined until we ask. */
   who?: Who;
+  /** Only for looking: nothing here can be changed, shared or taken away. It says where its pictures are. */
+  only: ((file: string) => string) | null;
   problem: string; mine: Known[]; asking: boolean;
 }
-const NOTHING = { raw: null, title: '', shared: null, notes: [], view: 'tree', side: null, look: null, invented: false, files: new Map(), start: null, root: null, kept: false, me: undefined, account: false, asking: false, file: null, did: [] } satisfies Partial<State>;
+const NOTHING = { raw: null, title: '', shared: null, notes: [], view: 'tree', side: null, look: null, invented: false, files: new Map(), start: null, root: null, kept: false, me: undefined, account: false, asking: false, file: null, did: [], only: null } satisfies Partial<State>;
 export const store = createStore<State>({ ...NOTHING, problem: '', mine: [] });
 const { get, set } = store;
 
@@ -114,6 +116,8 @@ const keep = () => { const s = shared(); mem.set('trees', [{ id: s.id, key: s.ke
 const urls = new Map<string, string>();
 let samplePages: Record<string, string> = {};
 export function openPicture(p: Picture): string | Promise<string> {
+  const { only } = get();
+  if (only) return only(p.file ?? '');
   if (p.file) return shared().picture(p.file);
   if (get().invented) return samplePages[p.page ?? ''] ?? '';
   const path = p.path ?? '', bytes = get().files.get(path);
@@ -153,6 +157,12 @@ export async function tryIt(stay = false) {
   freshTree(); samplePages = pages;
   set({ ...NOTHING, raw: data, root: data.root, notes, invented: true, title: T('An invented family', 'Una familia inventada', 'Вымышленная семья', 'Uma família inventada', 'Eine erfundene Familie') });
   if (stay) history.replaceState(here(), ''); else history.pushState(here(), '');
+}
+/** Shows a tree that came from somewhere else, only for looking. */
+export function show(data: Family, only: (file: string) => string) {
+  freshTree();
+  set({ ...NOTHING, raw: withScans(data), root: data.root, title: data.title ?? '', only });
+  history.replaceState(here(), '');
 }
 /** Opens what the address says. Until it's open, or it can't be, the page only says that it's opening. */
 export async function visit() { try { return await arrive(); } finally { delete document.documentElement.dataset.opening; } }
@@ -343,7 +353,7 @@ export const joiner = {
 /** Whoever opened a file, or owns the link of one, can put it right. */
 /** There are comments where the family is: behind a link, and in the invented one. */
 export const canTalk = (s: State) => !!s.shared || s.invented;
-export const canChange = (s: State) => !s.invented && !s.account && (!s.shared || !!s.shared.owner);
+export const canChange = (s: State) => !s.invented && !s.account && !s.only && (!s.shared || !!s.shared.owner);
 export async function remove() {
   const s = shared();
   await s.remove();

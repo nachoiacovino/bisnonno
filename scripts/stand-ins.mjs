@@ -13,9 +13,11 @@ export async function standIn() {
   let n = 0;
   const blobs = { get: async (p) => files.get(p) ?? null, put: async (p, b) => { files.set(p, Buffer.from(b)); }, del: async (l) => { for (const p of l) files.delete(p); }, clear: async (x) => { for (const k of files.keys()) if (k.startsWith(x)) files.delete(k); } };
   const store = { get: async (p) => kept.get(p) ?? null, put: async (p, text) => { kept.set(p, { text, tag: String(++n) }); }, del: async (l) => { for (const p of l) kept.delete(p); } };
-  globalThis.bisnonnoTries = { secret, db, blobs, shared: store, pictures: store, google: { go: (back) => ({ to: `${back}?code=x`, trip: 'x' }), back: async () => ({ sub: 'try', email: 'try@example.com' }) }, post: async (email) => { console.log(`\nAn email to ${email.to}: ${email.subject}\n${email.text}\n`); } };
+  // In the same table as on the website, so whatever counts the links finds them.
+  const shared = { get: async (p) => { const [r] = (await pg.query('select body, tag from shared where path = $1', [p])).rows; return r ? { text: r.body, tag: String(r.tag) } : null; }, put: async (p, text) => { await pg.query('insert into shared (path, body) values ($1, $2) on conflict (path) do update set body = excluded.body, tag = shared.tag + 1', [p, text]); }, del: async (l) => { await pg.query('delete from shared where path = any($1)', [l]); } };
+  globalThis.bisnonnoTries = { secret, db, blobs, shared, pictures: store, google: { go: (back) => ({ to: `${back}?code=x`, trip: 'x' }), back: async () => ({ sub: 'try', email: 'try@example.com' }) }, post: async (email) => { console.log(`\nAn email to ${email.to}: ${email.subject}\n${email.text}\n`); } };
   process.env.NODE_ENV = 'production';
   const app = next({ dev: false, dir: new URL('../', import.meta.url).pathname });
   await app.prepare();
-  return { answer: app.getRequestHandler(), door: makeDoor({ db, secret }), close: async () => { await app.close(); await pg.close(); } };
+  return { answer: app.getRequestHandler(), db, blobs, door: makeDoor({ db, secret }), close: async () => { await app.close(); await pg.close(); } };
 }

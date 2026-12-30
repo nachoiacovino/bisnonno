@@ -75,15 +75,15 @@ const thing = (x: Picture): Note['on'] => ({ what: 'picture', id: x.paper ?? x.i
 const focus = (e: HTMLElement | null) => e?.focus({ preventScroll: true });
 
 function Bar({ me }: { me?: Person }) {
-  const { shared, invented, title, notes } = useStore(tree.store, (x) => x), side = useStore(tree.store, (x) => x.side), fresh = tree.told(notes).filter((n) => n.at > tree.seenAt(shared?.id) && !tree.wrote(n.id)).length;
+  const { shared, invented, title, notes, only } = useStore(tree.store, (x) => x), side = useStore(tree.store, (x) => x.side), fresh = tree.told(notes).filter((n) => n.at > tree.seenAt(shared?.id) && !tree.wrote(n.id)).length;
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-[1.15rem] pt-2.5 pb-1.5 phone:px-4 phone:pt-2 phone:pb-1">
       <p className="mr-auto font-heading text-[1.6rem] phone:flex-1 phone:text-[1.45rem]">{title}</p>
       {shared && <Button variant="plain" onClick={() => tree.store.set({ asking: true })}>{me ? T(`You: ${first(me)}`, `Sos ${first(me)}`, `Вы: ${first(me)}`, `Você: ${first(me)}`, `Du: ${first(me)}`) : T('Who are you?', '¿Quién sos?', 'Кто вы?', 'Quem é você?', 'Wer bist du?')}</Button>}
       {(shared || invented) && <Button variant="plain" onClick={() => tree.go({ side: side === 'all' ? null : 'all' })}>{T('Comments', 'Comentarios', 'Комментарии', 'Comentários', 'Kommentare')}{fresh > 0 && <b className="ml-1.5 inline-block rounded-full bg-seal px-2 text-[0.82rem] text-white">{count(fresh)}</b>}</Button>}
-      {shared?.owner ? <Button onClick={() => openWindow((close) => <Sharing close={close} />)}>{T('Sharing', 'Compartido', 'Доступ', 'Compartilhada', 'Geteilt')}</Button> : !shared && !invented && <Button onClick={() => void shareNow()}>{T('Share with my family', 'Compartir con mi familia', 'Поделиться с семьёй', 'Compartilhar com minha família', 'Mit meiner Familie teilen')}</Button>}
-      <Button variant="plain" onClick={() => openWindow((close) => <TakeOutThis first="print" close={close} />)}>{T('Print or save', 'Imprimir o guardar', 'Распечатать или сохранить', 'Imprimir ou salvar', 'Drucken oder speichern')}</Button>
-      {!(invented && location.pathname.includes('/demo')) && <Button variant="plain" className="phone:hidden" onClick={tree.another}>{shared && !shared.owner ? T('Open my own tree', 'Abrir mi propio árbol', 'Открыть своё древо', 'Abrir minha própria árvore', 'Meinen eigenen Stammbaum öffnen') : T('Open another', 'Abrir otro', 'Открыть другое', 'Abrir outra', 'Einen anderen öffnen')}</Button>}
+      {shared?.owner ? <Button onClick={() => openWindow((close) => <Sharing close={close} />)}>{T('Sharing', 'Compartido', 'Доступ', 'Compartilhada', 'Geteilt')}</Button> : !shared && !invented && !only && <Button onClick={() => void shareNow()}>{T('Share with my family', 'Compartir con mi familia', 'Поделиться с семьёй', 'Compartilhar com minha família', 'Mit meiner Familie teilen')}</Button>}
+      {!only && <Button variant="plain" onClick={() => openWindow((close) => <TakeOutThis first="print" close={close} />)}>{T('Print or save', 'Imprimir o guardar', 'Распечатать или сохранить', 'Imprimir ou salvar', 'Drucken oder speichern')}</Button>}
+      {!only && !(invented && location.pathname.includes('/demo')) && <Button variant="plain" className="phone:hidden" onClick={tree.another}>{shared && !shared.owner ? T('Open my own tree', 'Abrir mi propio árbol', 'Открыть своё древо', 'Abrir minha própria árvore', 'Meinen eigenen Stammbaum öffnen') : T('Open another', 'Abrir otro', 'Открыть другое', 'Abrir outra', 'Einen anderen öffnen')}</Button>}
     </div>
   );
 }
@@ -213,12 +213,12 @@ function Stands({ l }: { l: Link }) {
   return <>{tag}{text && <span className="mt-0.5 block text-[0.82rem] text-soft">{text}</span>}</>;
 }
 function PersonPanel({ p }: { p: Person }) {
-  const { family } = useTree(), { shared, root } = useStore(tree.store, (s) => s), talks = useStore(tree.store, tree.canTalk), mine = useStore(tree.store, tree.canChange), me = tree.meIn(tree.store.get()), up = family.links.filter((l) => l.child === p.id), solid = up.filter((l) => l.grade !== 'lead'), leads = up.filter((l) => l.grade === 'lead');
+  const { family } = useTree(), { shared, root, only } = useStore(tree.store, (s) => s), talks = useStore(tree.store, tree.canTalk), mine = useStore(tree.store, tree.canChange), me = tree.meIn(tree.store.get()), up = family.links.filter((l) => l.child === p.id), solid = up.filter((l) => l.grade !== 'lead'), leads = up.filter((l) => l.grade === 'lead');
   const papers = [...new Set([...(p.sources ?? []), ...up.flatMap((l) => l.sources)])].map((s) => family.sources[s]).filter((s) => s && !imported(s)), shots = albumOf(family).filter((x) => x.people.some((k) => whoIs(family, k) === p)), about = notesIn(p.notes, lang) as string | undefined, kin = tree.kinOf(p);
   return (
     <>
       <Close onClick={() => tree.go({ side: null })} />
-      {p.photo && shared && <Face photo={p.photo} />}
+      {p.photo && (shared ?? only) && <Face photo={p.photo} />}
       <h2 className="pr-10 text-[1.9rem]">{p.name}</h2>
       {kin && <p className="mt-1.5 mb-2 font-heading text-[1.15rem] text-soft italic">{kin}</p>}
       {p.living && p.maybe && <Small className="mb-2">{T('For privacy, we only show the name.', 'Por privacidad, solo mostramos el nombre.', 'Ради приватности показываем только имя.', 'Por privacidade, mostramos só o nome.', 'Aus Datenschutzgründen zeigen wir nur den Namen.')}</Small>}

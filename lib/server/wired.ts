@@ -3,6 +3,7 @@ import { attachDatabasePool, waitUntil } from '@vercel/functions';
 import pg from 'pg';
 import { Web, readJsonAt } from '../web.js';
 import { SITE } from '../config';
+import { admin as makeAdmin } from './admin.js';
 import { Conflict, trees, type Store } from '../trees';
 import { door as makeDoor } from './door.js';
 import { google } from './google.js';
@@ -44,7 +45,7 @@ const pictures: Store = {
   del: blobs.del,
 };
 
-let made: ReturnType<typeof makeOnline>, guard: ReturnType<typeof makeDoor>, door: ReturnType<typeof makeOutside>, counts: ReturnType<typeof usage>, post: ReturnType<typeof mail>, begin: ReturnType<typeof start>;
+let made: ReturnType<typeof makeOnline>, guard: ReturnType<typeof makeDoor>, door: ReturnType<typeof makeOutside>, counts: ReturnType<typeof usage>, post: ReturnType<typeof mail>, begin: ReturnType<typeof start>, desk: ReturnType<typeof makeAdmin>;
 /** scripts/try.mjs puts stand-ins here, so the real app runs on this computer without touching anything real. */
 interface Tries { secret: string; db: typeof db; blobs: typeof blobs; shared: Store; pictures: Store; google: ReturnType<typeof google>; post: ReturnType<typeof resend> }
 const tries = () => (globalThis as { bisnonnoTries?: Tries }).bisnonnoTries;
@@ -60,6 +61,7 @@ export function app() {
   post = mail({ db: real.db, door: guard, site: SITE, post: sends, later: waitUntil });
   begin = start({ door: guard, site: SITE, post: sends });
   made = makeOnline({ ...real, door: guard, grant, count: counts.count, google: t?.google ?? google({ id: env.GOOGLE_CLIENT_ID, secret: env.GOOGLE_CLIENT_SECRET }) });
+  desk = makeAdmin({ ...real, who: made.userOf, email: env.ADMIN_EMAIL, ours: env.ADMIN_OURS });
   door = makeOutside({ ...real, door: guard, grant, online: made, page: page({ db: real.db, trees: trees(s.shared, s.pictures) }), web, count: counts.count });
   return made;
 }
@@ -69,5 +71,7 @@ export const counter = () => { app(); return counts; };
 export const mailer = () => { app(); return post; };
 /** The link to start, by email. */
 export const starter = () => { app(); return begin; };
+/** The page only for whoever runs the website. null when nobody was chosen, and then nothing else is even looked at. */
+export const admin = () => { if (!env.ADMIN_EMAIL) return null; app(); return desk; };
 /** Agents from outside. */
 export const outside = () => { app(); return door; };
