@@ -3,6 +3,8 @@ export const mem = {
   get<V>(key: string, or: V): V { try { return (JSON.parse(localStorage.getItem(`bisnonno-${key}`) ?? 'null') as V) ?? or; } catch { return or; } },
   set(key: string, value: unknown) { try { localStorage.setItem(`bisnonno-${key}`, JSON.stringify(value)); } catch { /* nothing to do */ } },
 };
+/** X's own browser, which opens the links people press there. It says so itself, also on an iPad, where it says iPhone. */
+export const IN_X = /Twitter for i(?:Phone|Pad)|TwitterAndroid/;
 export const asUrl = (blob: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
 /** What somebody typed in a form. */
 export const typed = (form: HTMLFormElement, name: string) => { const v = new FormData(form).get(name); return typeof v === 'string' ? v.trim() : ''; };
