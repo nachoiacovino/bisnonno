@@ -28,13 +28,13 @@ const link = 'underline underline-offset-[0.22em] hover:text-stamp';
 /** The masthead. */
 export function Masthead({ said, alt }: { said: Lang; alt: Text }) {
   const lang = said === 'es' ? 'es' : 'en', here = said === lang, others = here ? ([said === 'es' ? 'en' : 'es'] as const) : (['en', 'es'] as const);
-  const nav = !here ? [] : [[paths.tree[lang], lang === 'es' ? 'Tu árbol' : 'Your tree'], [paths.guides[lang], lang === 'es' ? 'Guías' : 'Guides'], [paths.towns[lang], lang === 'es' ? 'Italia' : 'Italy'], ['/app/', lang === 'es' ? 'Entrar' : 'Sign in']];
+  const nav = !here ? [] : [[paths.tree[lang], lang === 'es' ? 'Compartir un árbol' : 'Share a tree'], [paths.guides[lang], lang === 'es' ? 'Guías' : 'Guides'], [paths.towns[lang], lang === 'es' ? 'Italia' : 'Italy'], ['/app/', lang === 'es' ? 'Entrar' : 'Sign in']];
   return (
     <header className="wrap pt-3">
       <div className="flex items-baseline justify-between text-[0.92rem] text-soft"><Today lang={said} /><p className="flex gap-x-4">{others.map((l) => <a key={l} href={alt[l]} hrefLang={l} lang={l} className={`${link} py-1`}>{l === 'es' ? 'Español' : 'English'}</a>)}</p></div>
       <a href={paths.home[lang]} className="mx-auto block w-fit pb-3 font-heading text-5xl leading-none tracking-[-0.03em] sm:text-6xl">{NAME}</a>
       <div className="rule" />
-      {nav.length > 0 && <nav aria-label={lang === 'es' ? 'Principal' : 'Main'} className="flex justify-center gap-x-7 border-b border-ink sm:gap-x-12">{nav.map(([href, label]) => <a key={href} href={href} className="py-2 hover:text-stamp">{label}</a>)}</nav>}
+      {nav.length > 0 && <nav aria-label={lang === 'es' ? 'Principal' : 'Main'} className="flex justify-center gap-x-4 border-b border-ink whitespace-nowrap min-[400px]:gap-x-7 sm:gap-x-12">{nav.map(([href, label]) => <a key={href} href={href} className="py-2 hover:text-stamp">{label}</a>)}</nav>}
     </header>
   );
 }
