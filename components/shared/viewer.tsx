@@ -50,7 +50,7 @@ export function Viewer({ family, suggest }: { family: Family; suggest: boolean }
   const screen = { tree: <TreeStage picked={side} />, people: <People />, cousins: <Cousins eye={eye} me={me} />, map: <MapStage picked={spot} onPick={(id) => tree.go({ side: `place ${id}` })} />, time: <Timeline how={me && tree.kinOf} />, pictures: <Album />, stories: <Stories /> }[view];
   return (
     <TreeProvider value={known}>
-      <Tabs value={view} onValueChange={(to) => tree.go({ view: to as tree.View, side: null })} className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto]">
+      <Tabs value={view} onValueChange={(to) => tree.go({ view: to as tree.View, side: null })} className="group/page grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto]">
         <Bar me={me} />
         <TabsList aria-label={s.title} className="overflow-x-auto border-y border-ink px-1.5 [scrollbar-width:none] phone:px-0">
           {TABS().map(([k, name]) => full[k] && <TabsTrigger key={k} value={k} onClick={() => { if (k !== view) return; stage.current?.scrollTo(0, 0); tree.go({ view: k, side: null }); }} className="min-h-11 flex-none data-selected:font-semibold data-selected:shadow-[inset_0_-3px_var(--stamp)] phone:flex-[1_0_auto] phone:px-1.5 phone:text-[0.95rem]">{name}</TabsTrigger>)}
@@ -108,7 +108,7 @@ function TreeStage({ picked }: { picked: string | null }) {
   return (
     <section className="relative flex min-h-0 min-w-0 flex-col">
       <Finder family={family} onPick={see} className="z-2 w-[min(16rem,calc(100%-2rem))] flex-none wide:absolute! wide:top-3 wide:left-4 phone:mx-4 phone:mt-3" />
-      {!picked && <Small className="hidden flex-none px-4 pt-2.5 phone:block">{T('Press somebody to read about them. Spread two fingers to come closer. In "People" they are all in a list.', 'Tocá a alguien para leer sobre esa persona. Separá dos dedos para acercarte. En "Personas" están todos en una lista.', 'Нажмите на человека, чтобы прочитать о нём. Раздвиньте два пальца, чтобы приблизить. В разделе «Люди» все собраны списком.', 'Toque em alguém para ler sobre a pessoa. Afaste dois dedos para se aproximar. Em "Pessoas" estão todos em uma lista.', 'Tippe jemanden an, um mehr zu lesen. Zieh zwei Finger auseinander, um näher heranzugehen. Unter „Personen“ stehen alle in einer Liste.')}</Small>}
+      {!picked && <Small className="hidden flex-none px-4 pt-2.5 phone:block short:group-has-data-suggest/page:hidden">{T('Press somebody to read about them. Spread two fingers to come closer. In "People" they are all in a list.', 'Tocá a alguien para leer sobre esa persona. Separá dos dedos para acercarte. En "Personas" están todos en una lista.', 'Нажмите на человека, чтобы прочитать о нём. Раздвиньте два пальца, чтобы приблизить. В разделе «Люди» все собраны списком.', 'Toque em alguém para ler sobre a pessoa. Afaste dois dedos para se aproximar. Em "Pessoas" estão todos em uma lista.', 'Tippe jemanden an, um mehr zu lesen. Zieh zwei Finger auseinander, um näher heranzugehen. Unter „Personen“ stehen alle in einer Liste.')}</Small>}
       <Fan ref={at} family={family} picked={picked} words={said} grade={graded} onPick={see} className="fan grid min-h-0 min-w-0 flex-1 px-4 pt-16 pb-2 phone:px-1.5 phone:pt-2" />
       <div className={cn('flex flex-none flex-wrap items-end gap-x-6 gap-y-2 pr-3 pb-3 pl-4', picked && 'phone:hidden')}>
         <Keys>
