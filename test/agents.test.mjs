@@ -530,6 +530,33 @@ test('an agent marks a parent as proven only when the person allows it and says 
   await no(a.use('confirm_proven', yes), /hasn't allowed/);
 });
 
+test('an agent takes back what was proven only when the person allows it and says so', async (t) => {
+  const w = await start(t), ana = await w.person('ana@example.com'), a = await ana.agent(), { rosa, father, act } = await pair(a), yes = { child: rosa, parent: father, agreed: true, said: 'Take it away, it is wrong' };
+  const link = async () => (await ana.state()).family.links[0], [{ id }] = (await ana.get('agents')).body.agents, seen = async () => (await a.see('show_person', { id: rosa })).links[0].rev;
+  await a.use('save_parent', { child: rosa, parent: father, grade: 'probable', why: 'The act', sources: [act] });
+  await ana.post('check', { child: rosa, parent: father, ok: true });
+  await no(a.use('take_back_proven', yes), /hasn't allowed/);
+  await ana.post('allow', { id, prove: true });
+  await no(a.use('take_back_proven', { ...yes, agreed: false }), /Ask the person/);
+  await no(a.use('take_back_proven', { ...yes, said: ' ' }), /Ask the person/);
+  await no(a.use('save_many', { steps: [{ tool: 'take_back_proven', args: yes }] }), /./);
+  // Being allowed doesn't open the other way in.
+  await no(a.use('remove_parent', { child: rosa, parent: father, why: 'x', rev: await seen() }), /The person checked/);
+  assert.equal((await link()).grade, 'proven');
+  await a.use('doubt_proven', { child: rosa, parent: father, why: 'Another act' });
+  await a.use('take_back_proven', yes);
+  const l = await link();
+  assert.deepEqual([l.grade, l.checked, l.doubted], ['probable', undefined, undefined]);
+  await no(a.use('take_back_proven', yes), /change it yourself/);
+  const { changes } = (await ana.get('changes')).body;
+  assert.deepEqual([changes[0].what, changes[0].by], ['take_back_proven', 'Tester']);
+  assert.equal((await ana.post('undo', { id: changes[0].id })).status, 200);
+  assert.equal((await link()).grade, 'proven');
+  await a.use('take_back_proven', yes);
+  await a.use('remove_parent', { child: rosa, parent: father, why: 'They said so', rev: await seen() });
+  assert.equal((await ana.state()).family.links.length, 0);
+});
+
 test('what can\'t be proven isn\'t, whatever they say', async (t) => {
   const w = await start(t), ana = await w.person('ana@example.com'), a = await ana.agent({ can: ['write', 'prove'] }), { rosa, father, act } = await pair(a), yes = { child: rosa, parent: father, agreed: true, said: 'Sure' };
   assert.deepEqual((await ana.get('agents')).body.agents[0].can, ['write', 'prove'], 'allowed while connecting');
