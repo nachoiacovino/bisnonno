@@ -315,6 +315,57 @@ test('the family\'s page: updated and read, never deleted', async (t) => {
   assert.ok(!tools.some((x) => /share|delete/.test(x)));
 });
 
+test('the family\'s page follows what an agent changes, without anybody opening the app', async (t) => {
+  const w = await start(t), ana = await w.person('ana@example.com'), a = await ana.agent(), { rosa, father, act } = await pair(a), via = async (what, b) => w.shared[what](b), { secret } = await import('../lib/vault.js'), key = secret(), owner = secret(), s = new Shared({ id: 'none', key, owner, via });
+  // Without a link there is nothing to send.
+  await w.followed();
+  assert.equal((await ana.state()).share, null);
+  await s.notes().catch(() => {}); s.id = (await w.shared.create({ tree: 'x', gate: s.keys.gate, owner }, { id: 'somebody' })).id;
+  await s.replace({ title: 'The Provas', data: { people: {} } });
+  await ana.post('share', { share: { id: s.id, key, owner, title: 'The Provas', version: 0, whole: true, pics: {} } });
+  const page = async () => (await new Shared({ id: s.id, key, via }).open()).value, upTo = async () => { const { share, version } = await ana.state(); return share.version === version; };
+  let sent = 0; const { replace } = w.shared; w.shared.replace = (b) => { sent++; return replace(b); };
+  // This agent can't read the comments or send the page itself, and still what it changes gets there. Many changes go out once.
+  await no(a.use('update_family_page'), /family's page/);
+  await a.use('save_parent', { child: rosa, parent: father, grade: 'probable', why: 'The act', sources: [act] });
+  await a.use('save_text', { what: 'question', title: 'Who was Antonio?' });
+  assert.equal(Object.keys((await page()).data.people).length, 0, 'not before it goes quiet');
+  await w.followed();
+  assert.deepEqual([(await page()).data.links.length, (await page()).data.questions.length, sent, await upTo()], [1, 1, 1, true]);
+  assert.match(await new Shared({ id: s.id, key, via }).picture((await page()).data.pictures[0].file), /^data:image\/png/);
+  // Reading sends nothing when it's up to date.
+  await a.use('read_tree'); await w.followed();
+  assert.equal(sent, 1);
+  // Somebody goes on changing it while it waits: that one sends it.
+  const add = (title) => a.use('save_text', { what: 'question', title });
+  await add('Two?');
+  w.quiet.meanwhile = async () => { w.quiet.meanwhile = null; await add('Three?'); };
+  await w.followed();
+  assert.equal(sent, 1);
+  await w.followed();
+  assert.deepEqual([sent, (await page()).data.questions.length], [2, 3]);
+  // What the person chose about the link in the meantime stays.
+  await add('Four?');
+  w.shared.replace = async (b) => { sent++; const { share } = await ana.state(); await ana.post('share', { share: { ...share, reads: 'de' } }); return replace(b); };
+  await w.followed();
+  assert.deepEqual([(await ana.state()).share.reads, await upTo()], ['de', true]);
+  // It fails, and the next time the agent does anything it goes.
+  const { error } = console, said = []; console.error = (...x) => said.push(x[0]); t.after(() => { console.error = error; });
+  await add('Five?');
+  w.shared.replace = async () => { throw new Error('down'); };
+  await w.followed();
+  assert.deepEqual([said, await upTo()], [['family page:'], false]);
+  w.shared.replace = replace;
+  await a.use('read_tree'); await w.followed();
+  assert.deepEqual([(await page()).data.questions.length, await upTo()], [5, true]);
+  // One that somebody filled by hand stays as it is, and it isn't tried again and again.
+  await s.replace({ title: 'By hand', kept: true, data: { people: {} } });
+  await add('Six?'); await w.followed();
+  let opened = 0; const { open } = w.shared; w.shared.open = (b) => { opened++; return open(b); };
+  await a.use('read_tree'); await w.followed();
+  assert.deepEqual([(await page()).title, opened, said.length], ['By hand', 1, 1]);
+});
+
 test('an agent with an empty tree asks for the one they have, and the person can bring it with a link', async (t) => {
   const w = await start(t), ana = await w.person('ana@example.com'), a = await ana.agent(), at = async () => /https:\S+\/api\/drop\/[\w-]{43}/.exec(String(await a.use('upload_link')))[0].slice(w.origin.length), { gzipSync } = await import('node:zlib');
   assert.match((await a.see('read_tree')).start, /already have a family tree.*upload_link/);

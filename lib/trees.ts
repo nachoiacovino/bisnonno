@@ -20,11 +20,13 @@ export class No extends Error {
 
 /** own: it came with the owner's key. */
 interface Note { id: string; at: string; data: string; by: string; own?: true }
-/** loose: parts of a big tree that arrived and aren't in use yet. */
-interface Meta { gate: string; owner: string; made: string; changed: string; notes: Note[]; pics?: string[]; loose?: string[] }
+/** loose: parts of a big tree that arrived and aren't in use yet. young: when each picture arrived that no version has used yet. */
+interface Meta { gate: string; owner: string; made: string; changed: string; notes: Note[]; pics?: string[]; loose?: string[]; young?: Record<string, number> }
 
 /** A message can't be bigger than this, so a bigger tree comes in parts: the first one in the database, and the others next to the photos. Five parts are about 250,000 people. */
 export const MAX_TREE = 4_000_000, MAX_PICS = 600, MAX_PARTS = 5;
+/** The app and our server can be sending a new version at the same time. Neither takes away what the other has just brought. */
+const YOUNG = 15 * 60_000;
 const MAX_NOTE = 12_000, MAX_NOTES = 1000, MAX_PIC = 900_000;
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 const same = (secret: unknown, hashed: string) => typeof secret === 'string' && timingSafeEqual(Buffer.from(hash(secret)), Buffer.from(hashed));
@@ -116,8 +118,8 @@ export function trees(store: Store, pics: Store = store, wrote?: (id: string, ow
       await store.put(tree(id), rest.length ? `${first}|${rest.join(',')}` : first);
       const over = [...(was?.rest ?? []), ...(m.loose ?? []).filter((p) => !rest.includes(p))];
       // Photos nobody uses any more go away with the old version.
-      const used = Array.isArray(b.pics) ? new Set(b.pics) : null, old = used ? (m.pics ?? []).filter((p) => !used.has(p)) : [];
-      await edit(id, (x) => { x.changed = new Date().toISOString(); delete x.loose; if (used) x.pics = (x.pics ?? []).filter((p) => !old.includes(p)); });
+      const used = Array.isArray(b.pics) ? new Set(b.pics) : null, mine = new Set(Array.isArray(b.mine) ? b.mine : []), theirs = (p: string) => !mine.has(p) && Date.now() - (m.young?.[p] ?? 0) < YOUNG, old = used ? (m.pics ?? []).filter((p) => !used.has(p) && !theirs(p)) : [];
+      await edit(id, (x) => { x.changed = new Date().toISOString(); delete x.loose; if (used) { x.pics = (x.pics ?? []).filter((p) => !old.includes(p)); x.young = Object.fromEntries(Object.entries(x.young ?? {}).filter(([p]) => !used.has(p) && !old.includes(p))); } });
       if (old.length + over.length) await pics.del([...old, ...over].map((p) => picture(id, p)));
       return {};
     },
@@ -128,7 +130,7 @@ export function trees(store: Store, pics: Store = store, wrote?: (id: string, ow
       // While a newer version goes up, the pictures of the old one are still here. They leave when it's replaced.
       if ((m.pics?.length ?? 0) >= MAX_PICS * 2) throw new No(400, 'This tree has too many pictures');
       await pics.put(picture(id, pic), data);
-      await edit(id, (x) => { (x.pics ??= []).push(pic); });
+      await edit(id, (x) => { (x.pics ??= []).push(pic); (x.young ??= {})[pic] = Date.now(); });
       return { pic };
     },
     async look(b: Record<string, unknown>) {

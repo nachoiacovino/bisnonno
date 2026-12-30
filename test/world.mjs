@@ -36,7 +36,9 @@ export async function world() {
   const kept = new Map(), n = { at: 0 }, store = { get: async (p) => kept.get(p) ?? null, put: async (p, text, tag) => { if (tag && kept.get(p)?.tag !== tag) throw new Error('conflict'); kept.set(p, { text, tag: String(++n.at) }); }, del: async (list) => { for (const p of list) kept.delete(p); } };
   // Emails, which are only written down. down: the one who sends them doesn't answer.
   const mails = Object.assign([], { down: false }), posting = [], mailer = mail({ db, door, site: origin, later: (p) => posting.push(p), post: async (m) => { if (mails.down) throw new Error('down'); mails.push(m); } }), mailed = async () => { await Promise.all(posting.splice(0)); return mails; };
-  const shared = trees(store, store, mailer.wrote), out = outside({ db, door, grant, online: app, page: makePage({ db, trees: shared }), web, blobs, count: counts.count });
+  // What the server does once an agent was answered. meanwhile: something that happens while it waits.
+  const following = [], quiet = {}, followed = async () => { await Promise.all(following.splice(0).map((f) => f())); };
+  const shared = trees(store, store, mailer.wrote), out = outside({ db, door, grant, online: app, page: makePage({ db, trees: shared }), web, blobs, count: counts.count, later: (work) => following.push(work), rest: async () => { await quiet.meanwhile?.(); } });
   const go = (path, init = {}) => out(new Request(origin + path, init), '9.9.9.9');
   const call = async (path, body, { cookie, headers } = {}) => {
     const [p, q = ''] = path.split('?');
@@ -71,5 +73,5 @@ export async function world() {
     const set = r.headers.getSetCookie();
     return { go, to, sent: heard.at(-1), status: r.status, where: r.headers.get('location'), set, cookie: set.find((c) => /^__Host-bisnonno=/.test(c))?.split(';')[0] };
   }
-  return { mailer, mails, mailed, counts, counted, go, net, shared, origin, db, files, trip, app, door, call, person, close: () => pgl.close() };
+  return { followed, quiet, mailer, mails, mailed, counts, counted, go, net, shared, origin, db, files, trip, app, door, call, person, close: () => pgl.close() };
 }

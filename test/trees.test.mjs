@@ -174,6 +174,17 @@ test('a scan reaches the family with what it says, so nobody has to read the old
   assert.deepEqual(data.pictures.map((p) => [p.title, p.text]), [['Act 12', 'In plain words: Vecchia was born in 1881.'], ['Act 13', undefined]]);
 });
 
+test('two that send a new version at once don\'t take each other\'s pictures away', async () => {
+  setup();
+  const s = await Shared.create(TREE), url = 'data:image/png;base64,iVBORw0KGgo=', other = new Shared({ id: s.id, key: s.key, owner: s.owner }), mine = await s.addPicture(url), theirs = await other.addPicture(url), left = await s.addPicture(url), of = (file) => ({ title: 'x', data: { people: {}, pictures: [{ file, people: [] }] } });
+  await s.replace(of(mine));
+  await assert.rejects(new Shared({ id: s.id, key: s.key }).picture(left), status(404), 'its own, that it didn\'t use, goes');
+  await other.replace(of(theirs));
+  const aunt = new Shared({ id: s.id, key: s.key });
+  assert.equal(await aunt.picture(theirs), url);
+  await assert.rejects(aunt.picture(mine), status(404), 'and what a version had leaves with it');
+});
+
 test('a very big tree goes up and comes down in parts, and none stay behind', async () => {
   const { store } = setup(), noise = (n) => Buffer.from(crypto.getRandomValues(new Uint8Array(60_000))).toString('base64').slice(0, n), big = (title) => ({ title, data: { people: { p1: { id: 'p1', name: 'Rosa Prova', notes: Array.from({ length: 90 }, () => noise(80_000)).join('') } }, links: [], sources: {} } });
   const s = await Shared.create(big('One')), parts = () => [...store.files.keys()].filter((k) => k.endsWith('.txt')).length, link = new URL(s.link('https://x.example/tree/')).hash;

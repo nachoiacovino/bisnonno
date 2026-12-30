@@ -62,7 +62,7 @@ export function app() {
   begin = start({ door: guard, site: SITE, post: sends });
   made = makeOnline({ ...real, door: guard, grant, count: counts.count, google: t?.google ?? google({ id: env.GOOGLE_CLIENT_ID, secret: env.GOOGLE_CLIENT_SECRET }) });
   desk = makeAdmin({ ...real, who: made.userOf, email: env.ADMIN_EMAIL, ours: env.ADMIN_OURS });
-  door = makeOutside({ ...real, door: guard, grant, online: made, page: page({ db: real.db, trees: trees(s.shared, s.pictures) }), web, count: counts.count });
+  door = makeOutside({ ...real, door: guard, grant, online: made, page: page({ db: real.db, trees: trees(s.shared, s.pictures) }), web, count: counts.count, later: (work: () => Promise<unknown>) => { waitUntil(work()); } });
   return made;
 }
 /** What gets counted, and nothing else. */
