@@ -77,13 +77,15 @@ export function TalkForm({ by, about, on, to, label, hint, fix = false, onSent }
 }
 
 const THING = () => ({ picture: T('About the picture', 'Sobre la imagen', 'Об изображении', 'Sobre a imagem', 'Zum Bild'), place: T('About the place', 'Sobre el lugar', 'О месте', 'Sobre o lugar', 'Zum Ort'), story: T('About the story', 'Sobre la historia', 'Об истории', 'Sobre a história', 'Zur Geschichte'), question: T('Answer to', 'Respuesta a', 'Ответ на вопрос', 'Resposta a', 'Antwort auf') });
+/** What it's called now, in the reader's language. Whoever wrote may have read it in another one. */
+const called = (family: Family, on: NonNullable<Note['on']>) => (on.what === 'question' ? family.questions : on.what === 'story' ? family.stories : undefined)?.find((x) => x.id && x.id === on.id)?.title ?? on.title;
 /** One conversation. named: says what it's about, where it isn't plain to see. */
 export function Conversation({ t, by, named = false }: { t: Thread; by: Speaker; named?: boolean }) {
   const { family, see } = useTree(), [open, setOpen] = useState(false), [all, setAll] = useState(t.answers.length <= 6), p = whoIs(family, t.first.person), { on } = t.first;
   return (
     <article className="border-t py-3 [overflow-wrap:anywhere]">
       {named && p && <h3 className="mb-1 text-[1.3rem]"><Button variant="plain" onClick={() => see(p.id)}>{p.name}</Button></h3>}
-      {named && on && <p className={cn(quiet, 'mb-1')}>{THING()[on.what]}: {on.title}</p>}
+      {named && on && <p className={cn(quiet, 'mb-1')}>{THING()[on.what]}: {called(family, on)}</p>}
       <Words n={t.first} by={by} first={t} />
       {t.answers.length > 0 && (all ? <div className="mt-2 grid gap-2.5 border-l-2 pl-3.5">{t.answers.map((n) => <Words key={n.id} n={n} by={by} />)}</div> : <p className="mt-1"><Button variant="plain" size="sm" onClick={() => setAll(true)}>{T(`See the answers (${t.answers.length})`, `Ver las respuestas (${t.answers.length})`, `Ответы (${t.answers.length})`, `Ver as respostas (${t.answers.length})`, `Antworten ansehen (${t.answers.length})`)}</Button></p>)}
       {open ? <TalkForm by={by} to={t.id} about={t.first.person} label={T('Your answer', 'Tu respuesta', 'Ваш ответ', 'Sua resposta', 'Deine Antwort')} onSent={() => { setOpen(false); setAll(true); }} /> : <p className="mt-2"><Button variant="line" size="sm" className="px-3 py-1.5" onClick={() => setOpen(true)}>{T('Answer', 'Responder', 'Ответить', 'Responder', 'Antworten')}</Button></p>}
@@ -93,11 +95,11 @@ export function Conversation({ t, by, named = false }: { t: Thread; by: Speaker;
 
 /** What was said about somebody, or about a picture, a place or a story, and room to say more. */
 export function TalkAbout({ notes, by, p, on, open = false }: { notes: Note[]; by: Speaker; p?: Person; on?: Note['on']; open?: boolean }) {
-  const { family } = useTree(), [write, setWrite] = useState(open), list = threads(notes).filter((t) => (on ? sameThing(t.first.on, on) : p && !t.first.on && whoIs(family, t.first.person) === p));
+  const { family } = useTree(), [write, setWrite] = useState(open), asked = on?.what === 'question', list = threads(notes).filter((t) => (on ? sameThing(t.first.on, on) : p && !t.first.on && whoIs(family, t.first.person) === p));
   return (
     <>
       {list.map((t) => <Conversation key={t.id} t={t} by={by} />)}
-      {write ? <TalkForm by={by} about={p ? p.ref ?? p.id : null} on={on} fix label={p ? T('Do you know something about them?', '¿Sabés algo de esta persona?', 'Знаете что-нибудь об этом человеке?', 'Você sabe algo sobre esta pessoa?', 'Weißt du etwas über diese Person?') : T('What do you know about this?', '¿Qué sabés de esto?', 'Что вы об этом знаете?', 'O que você sabe sobre isto?', 'Was weißt du darüber?')} hint={T('A story, a date, a mistake…', 'Una historia, una fecha, un error…', 'История, дата, ошибка…', 'Uma história, uma data, um erro…', 'Eine Geschichte, ein Datum, ein Fehler…')} onSent={() => setWrite(open)} /> : <p className="mt-3"><Button variant="line" size="sm" className="px-3 py-1.5" onClick={() => setWrite(true)}>{T('Comment', 'Comentar', 'Комментировать', 'Comentar', 'Kommentieren')}</Button></p>}
+      {write ? <TalkForm by={by} about={p ? p.ref ?? p.id : null} on={on} fix={!asked} label={p ? T('Do you know something about them?', '¿Sabés algo de esta persona?', 'Знаете что-нибудь об этом человеке?', 'Você sabe algo sobre esta pessoa?', 'Weißt du etwas über diese Person?') : T('What do you know about this?', '¿Qué sabés de esto?', 'Что вы об этом знаете?', 'O que você sabe sobre isto?', 'Was weißt du darüber?')} hint={asked ? T('Even a little helps: a name, a town, who told you…', 'Aunque sea poco, sirve: un nombre, un pueblo, quién te lo contó…', 'Пригодится даже мелочь: имя, город, кто рассказал…', 'Mesmo pouco ajuda: um nome, uma cidade, quem contou…', 'Auch wenig hilft: ein Name, ein Ort, wer es erzählt hat…') : T('A story, a date, a mistake…', 'Una historia, una fecha, un error…', 'История, дата, ошибка…', 'Uma história, uma data, um erro…', 'Eine Geschichte, ein Datum, ein Fehler…')} onSent={() => setWrite(open)} /> : <p className="mt-3">{asked && !by.keeps ? <Button variant="line" data-press="answer question" onClick={() => setWrite(true)}>{T('I know something', 'Yo sé algo', 'Я что-то знаю', 'Eu sei algo', 'Ich weiß etwas')}</Button> : <Button variant="line" size="sm" className="px-3 py-1.5" onClick={() => setWrite(true)}>{T('Comment', 'Comentar', 'Комментировать', 'Comentar', 'Kommentieren')}</Button>}</p>}
     </>
   );
 }

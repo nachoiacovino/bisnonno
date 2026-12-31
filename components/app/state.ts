@@ -4,8 +4,9 @@ import { ask, asUrl, bytes, isTree, pressed, shrink, used } from '@/lib/browser'
 import { PROBLEMS } from '@/lib/counting.js';
 import { plain } from '@/lib/plain.js';
 import { sureOf } from '@/lib/proof.js';
+import { inTongue } from '@/lib/said.js';
 import { lang, sayIn } from '@/lib/say';
-import { createStore } from '@/lib/store';
+import { createStore, once } from '@/lib/store';
 import type { Family, Grade, Link, Picture, Report, Source } from '@/lib/types';
 import { closeAll } from '@/lib/windows';
 import { lang as chosen, online as onlineWords, t as words } from '@/lib/words.js';
@@ -54,6 +55,8 @@ export let host: Host = { online: false, at: (p) => p };
 /** The words of the app. The website changes a few. */
 export let t = words as Record<string, never> & typeof words;
 export const kept = () => { const { s } = get(); if (!s) throw new Error('Not loaded yet'); return s; };
+/** The tree on screen: in the language of the app, where the tree has it. What is shared or counted is always the one that came. */
+export const read = once((family: Family) => inTongue(family as never, lang) as Family);
 
 const narrow = '(max-width: 800px)';
 export const isPhone = () => matchMedia(narrow).matches;

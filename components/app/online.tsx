@@ -272,12 +272,17 @@ function AboutThem({ p }: { p: Person }) {
   const { notes } = useStore(ours, (x) => x), share = useStore(app, (x) => !!x.s?.share), by = useSpeaker();
   return share && <><h3 className="mt-6 mb-2 text-[1.3rem]">{T('What the family says', 'Lo que cuenta la familia', 'Что рассказывает семья')}</h3><TalkAbout notes={notes} by={by} p={p} /></>;
 }
+const AnswersTo: Extras['Answers'] = ({ on }) => {
+  const { notes } = useStore(ours, (x) => x), share = useStore(app, (x) => !!x.s?.share), by = useSpeaker();
+  return share && <TalkAbout notes={notes} by={by} on={on} />;
+};
 const extras: Extras = {
   useFresh: () => useStore(ours, (x) => x.notes.filter((n) => n.at > x.read && n.is !== 'me' && !n.own).length),
   Top: function Top() { const share = useStore(app, (x) => x.s?.share), root = useStore(app, (x) => x.s?.family.root); return root && <Button variant="nav" data-press="share" className={cn(share && 'phone:hidden')} onClick={() => shareNow()}>{share ? t.shared : <><span className="phone:hidden">{t.share}</span><span className="hidden phone:inline">{T('Share', 'Compartir', 'Поделиться')}</span></>}</Button>; },
   More: function More() { const share = useStore(app, (x) => x.s?.share); return share && <li><a data-press="see as family" href={linkTo(share, { owner: true })} target="_blank" className="underline underline-offset-[0.2em] hover:text-stamp">{T('See it as your family does', 'Verlo como tu familia', 'Посмотреть, как видит семья')}</a></li>; },
   Family: FamilyTab,
   Comments: AboutThem,
+  Answers: AnswersTo,
   Agent: AgentTab,
   Account,
   Settings: AccountSettings,

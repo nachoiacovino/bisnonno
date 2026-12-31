@@ -17,6 +17,7 @@ import { Born, Died, Doubts, From, imported, Life, paperOf, Papers, Relatives } 
 import { Album, albumOf, Cards, Look, PageShot } from '@/components/tree/pictures';
 import { hasMap, MapStage, PlaceList, PlacePanel } from '@/components/tree/places';
 import { AllTalk, type Speaker, TalkAbout, TalkForm } from '@/components/tree/talk';
+import { Questions } from '@/components/tree/questions';
 import { RelativesTab } from '@/components/tree/relatives';
 import { dated, Telling, tellingNames } from '@/components/tree/timeline';
 import { Windows } from '@/components/windows';
@@ -28,7 +29,7 @@ import { best } from '@/lib/proof.js';
 import { count, lang, T } from '@/lib/say';
 import { useStore } from '@/lib/store';
 import { inside } from '@/lib/talk.js';
-import type { Family, Link, Note, Person, Picture, Source, Told } from '@/lib/types';
+import type { Family, Link, Note, Person, Picture, Source } from '@/lib/types';
 import { openWindow } from '@/lib/windows';
 import { Check } from './check';
 import { TakeOutThis } from './found';
@@ -36,13 +37,13 @@ import { shareNow, Sharing, Suggest } from './share';
 import * as tree from './state';
 
 const words = () => ({ tree: T('Tree', 'Árbol', 'Древо', 'Árvore', 'Stammbaum'), proven: GRADES('proven'), family: GRADES('family'), probable: GRADES('probable'), lead: GRADES('lead') });
-const TABS = (): [tree.View, string][] => [['check', T('Check', 'Revisar', 'Проверка', 'Conferir', 'Prüfen')], ['tree', T('Tree', 'Árbol', 'Древо', 'Árvore', 'Stammbaum')], ['relatives', T('Relatives', 'Parientes', 'Родня', 'Parentes', 'Verwandte')], ['map', T('Map', 'Mapa', 'Карта', 'Mapa', 'Karte')], ['pictures', T('Photos', 'Fotos', 'Фото', 'Fotos', 'Fotos')], ['stories', tellingNames().stories]];
+const TABS = (): [tree.View, string][] => [['check', T('Check', 'Revisar', 'Проверка', 'Conferir', 'Prüfen')], ['tree', T('Tree', 'Árbol', 'Древо', 'Árvore', 'Stammbaum')], ['relatives', T('Relatives', 'Parientes', 'Родня', 'Parentes', 'Verwandte')], ['map', T('Map', 'Mapa', 'Карта', 'Mapa', 'Karte')], ['pictures', T('Photos', 'Fotos', 'Фото', 'Fotos', 'Fotos')], ['stories', tellingNames().stories], ['questions', T('Questions', 'Preguntas', 'Вопросы', 'Perguntas', 'Fragen')]];
 const first = (p: Person) => p.name.split(' ')[0];
 
-/** Which tabs have something in them. told: there are stories, and not only dates. */
+/** Which tabs have something in them. told: there is something to read, and not only dates. */
 function tabsOf(family: Family, check: boolean): Partial<Record<tree.View, boolean>> & { told: boolean } {
-  const told = !!(family.stories ?? family.questions);
-  return { told, check, tree: true, relatives: true, map: hasMap(family), pictures: albumOf(family).length > 0, stories: told || dated(family) };
+  const told = !!family.stories || (!!family.questions && (!!family.searched || Object.values(family.sources).some((s) => !imported(s))));
+  return { told, check, tree: true, relatives: true, map: hasMap(family), pictures: albumOf(family).length > 0, stories: told || dated(family), questions: !!family.questions?.length };
 }
 /** suggest: this page tells whoever opened a file that it can be kept. The ones for printing or a table don't. check: it also has what to look at in the file. */
 export function Viewer({ family, suggest, check }: { family: Family; suggest: boolean; check: boolean }) {
@@ -53,14 +54,14 @@ export function Viewer({ family, suggest, check }: { family: Family; suggest: bo
   // Inside a picture, going somewhere else closes it for good.
   const inLook = useMemo<TreeView>(() => ({ ...known, see: (id) => tree.leaveLook({ side: id }), place: known.place && ((at) => tree.leaveLook({ view: 'map', side: `place ${at}` })) }), [known]);
   const list = !/^(tree|map)$/.test(view), aside = side === 'all' ? <Comments key="all" /> : spot ? <PlacePanel key={spot} id={spot} close={() => tree.go({ side: null })}>{view === 'map' && <p className="mt-5"><Button variant="plain" onClick={() => tree.go({ side: null })}>{T('All the places', 'Todos los lugares', 'Все места', 'Todos os lugares', 'Alle Orte')}</Button></p>}<TalkOn on={{ what: 'place', id: spot, title: family.places?.[spot]?.name ?? '' }} /></PlacePanel> : side ? <PersonPanel key={side} p={family.people[side]} /> : view === 'map' ? <PlaceList onPick={(id) => tree.go({ side: `place ${id}` })} /> : null;
-  const screen = { check: <Check />, tree: <TreeStage picked={side} />, relatives: <RelativesTab me={me} how={tree.kinOf} ask={s.shared ? () => tree.store.set({ asking: true }) : undefined} twice={tree.canChange(s) && <Doubles how={tree.joiner} className="mt-8" />} />, map: <MapStage picked={spot} onPick={(id) => { pressed('place'); tree.go({ side: `place ${id}` }); }} />, pictures: <Album />, stories: <Telling stories={told ? <Stories /> : null} how={me && tree.kinOf} /> }[view];
+  const screen = { check: <Check />, tree: <TreeStage picked={side} />, relatives: <RelativesTab me={me} how={tree.kinOf} ask={s.shared ? () => tree.store.set({ asking: true }) : undefined} twice={tree.canChange(s) && <Doubles how={tree.joiner} className="mt-8" />} />, map: <MapStage picked={spot} onPick={(id) => { pressed('place'); tree.go({ side: `place ${id}` }); }} />, pictures: <Album />, stories: <Telling stories={told ? <Stories /> : null} how={me && tree.kinOf} />, questions: <Ask /> }[view];
   useExternalSync(() => { countAs(where); tabbed(view); }, [where, view], 'servidor');
   return (
     <TreeProvider value={known}>
       <Tabs value={view} onValueChange={(to) => tree.go({ view: to as tree.View, side: null })} className="group/page grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto]">
         <Bar me={me} />
         <TabsList aria-label={s.title} className="overflow-x-auto border-y border-ink px-1.5 [scrollbar-width:none] phone:px-0">
-          {TABS().map(([k, name]) => full[k] && <TabsTrigger key={k} value={k} onClick={() => { if (k !== view) return; stage.current?.scrollTo(0, 0); tree.go({ view: k, side: null }); }} className="min-h-11 flex-none data-selected:font-semibold data-selected:shadow-[inset_0_-3px_var(--stamp)] phone:flex-[1_0_auto] phone:px-1.5 phone:text-[0.95rem]">{k === 'stories' && !told ? tellingNames().time : name}</TabsTrigger>)}
+          {TABS().map(([k, name]) => full[k] && <TabsTrigger key={k} value={k} onClick={() => { if (k !== view) return; stage.current?.scrollTo(0, 0); tree.go({ view: k, side: null }); }} className="min-h-11 flex-none data-selected:font-semibold data-selected:shadow-[inset_0_-3px_var(--stamp)] phone:flex-[1_0_auto] phone:px-1 phone:text-[0.9rem]">{k === 'stories' && !told ? tellingNames().time : name}</TabsTrigger>)}
         </TabsList>
         <TabsContent key={view} value={view} className={cn('relative grid min-h-0 overflow-hidden', aside ? 'grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] phone:grid-cols-[minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)]', aside && (list ? 'phone:grid-rows-[100%]' : 'phone:grid-rows-[42%_58%]'))}>
           <div ref={stage} className={cn('relative min-h-0 min-w-0', list ? 'overflow-y-auto' : 'grid overflow-hidden')}>
@@ -131,22 +132,25 @@ function TreeStage({ picked }: { picked: string | null }) {
 
 const Scan = ({ s }: { s: Source }) => { const { family } = useTree(), p = paperOf(family, s); return p && <PageShot p={p} />; };
 function Stories() {
-  const { family, see, title } = useTree(), shared = useStore(tree.store, (s) => s.shared), papers = Object.values(family.sources).filter((s) => !imported(s)).slice(0, 500);
+  const { family, see, title } = useTree(), papers = Object.values(family.sources).filter((s) => !imported(s)).slice(0, 500);
   const cited = useMemo(() => { const all = new Map<string, Person[]>(); for (const p of Object.values(family.people)) for (const id of p.sources ?? []) all.set(id, [...(all.get(id) ?? []), p]); return all; }, [family]);
   const section = 'mt-10 border-t border-ink pt-6 first:mt-0 first:border-t-0 first:pt-0';
   return (
     <>
-      {family.stories?.map((x) => <section key={x.title} className={section}><h2 className="text-[1.9rem]">{x.title}</h2><Paragraphs text={x.text} className="leading-[1.7]" />{!!x.sources?.length && <From sources={x.sources} title={title} />}<TalkOn on={{ what: 'story', title: x.title }} /></section>)}
-      {family.questions && <section className={section}><h2 className="text-[1.9rem]">{T('Do you know?', '¿Vos sabés?', 'Может быть, вы знаете?', 'Você sabe?', 'Weißt du es?')}</h2><ul className="mt-2">{family.questions.map((q) => <Question key={q.title} q={q} answer={!!shared} />)}</ul></section>}
+      {family.stories?.map((x) => <section key={x.title} className={section}><h2 className="text-[1.9rem]">{x.title}</h2><Paragraphs text={x.text} className="leading-[1.7]" />{!!x.sources?.length && <From sources={x.sources} title={title} />}<TalkOn on={{ what: 'story', id: x.id, title: x.title }} /></section>)}
       {papers.length > 0 && <section className={section}><h2 className="mb-2 text-[1.9rem]">{T('Documents', 'Documentos', 'Документы', 'Documentos', 'Dokumente')}</h2>{papers.map((s) => { const about = cited.get(s.id) ?? []; return <Collapsible key={s.id} className="border-t py-2.5"><CollapsibleTrigger>{title(s)}</CollapsibleTrigger><CollapsibleContent>{s.says && s.says !== s.title && <blockquote className="my-2 max-h-72 overflow-y-auto bg-ground px-3 py-2.5 whitespace-pre-line">{s.says}</blockquote>}<Scan s={s} />{about.length > 0 && <p className="mt-2"><Names people={about.slice(0, 12)} see={see} /></p>}{s.url && <p className="mt-2"><Web href={s.url}>{T('Open the document', 'Abrir el documento', 'Открыть документ', 'Abrir o documento', 'Dokument öffnen')}</Web></p>}</CollapsibleContent></Collapsible>; })}</section>}
       {family.searched && <section className={section}><h2 className="text-[1.9rem]">{T('Where we looked', 'Dónde buscamos', 'Где мы искали', 'Onde procuramos', 'Wo wir gesucht haben')}</h2><Small className="mt-1.5 mb-2">{T('Also where we found nothing, so nobody does it twice. We didn\'t always read the whole book.', 'También donde no encontramos nada, para que nadie lo repita. No siempre leímos el libro entero.', 'И там, где ничего не нашли, чтобы не искать дважды. Книги не всегда прочитаны целиком.', 'Também onde não achamos nada, para que ninguém repita. Nem sempre lemos o livro inteiro.', 'Auch dort, wo wir nichts gefunden haben, damit niemand doppelt sucht. Wir haben nicht immer das ganze Buch gelesen.')}</Small>{family.searched.map((x, i) => <Collapsible key={i} className="border-t py-2.5"><CollapsibleTrigger>{x.title}</CollapsibleTrigger><CollapsibleContent>{x.text?.split('\n').map((l, j) => <p key={j} className="mt-1.5">{l}</p>)}</CollapsibleContent></Collapsible>)}</section>}
     </>
   );
 }
-function Question({ q, answer }: { q: Told; answer: boolean }) {
-  const [open, setOpen] = useState(false);
-  return <li className="border-t py-4"><b className="font-semibold">{q.title}</b>{q.text && <Lines className="mt-1">{q.text}</Lines>}{open ? <Talk on={{ what: 'question', title: q.title }} /> : answer && <p className="mt-3"><Button onClick={() => setOpen(true)}>{T('Answer', 'Responder', 'Ответить', 'Responder', 'Antworten')}</Button></p>}</li>;
-}
+/** What only the family can say. They write it right there. */
+const Ask = () => (
+  <>
+    <h2 className="text-[1.9rem]">{T('Do you know?', '¿Vos sabés?', 'Может быть, вы знаете?', 'Você sabe?', 'Weißt du es?')}</h2>
+    <p className="mt-1.5 mb-5">{T('The papers don\'t say this yet. If you remember anything, write it here.', 'Los papeles todavía no lo dicen. Si te acordás de algo, escribilo acá.', 'В документах этого пока нет. Если что-то помните, напишите здесь.', 'Os papéis ainda não dizem isto. Se você lembrar de algo, escreva aqui.', 'Das steht noch in keinem Dokument. Wenn du dich an etwas erinnerst, schreib es hier.')}</p>
+    <Questions Answers={TalkOn} />
+  </>
+);
 
 // Somebody
 /** What a parent stands on: the document the file names, or that there's none. About somebody who may be alive we don't say. */
@@ -210,7 +214,7 @@ function Talk({ p, on }: { p?: Person; on?: Note['on'] }) {
   return <TalkAbout notes={notes} by={by} p={p} on={on} open={!!p} />;
 }
 /** Under a picture, a place or a story, once the tree has a link. */
-function TalkOn({ on }: { on: Note['on'] }) { const open = useStore(tree.store, tree.canTalk); return open && <div className="mt-5"><Talk on={on} /></div>; }
+function TalkOn({ on }: { on: Note['on'] }) { const open = useStore(tree.store, tree.canTalk); return open && <div className={on?.what === 'question' ? undefined : 'mt-5'}><Talk on={on} /></div>; }
 function Comments() {
   const { family, see } = useTree(), notes = useStore(tree.store, (s) => s.notes), by = useSpeaker(), here = inside(notes).map((k) => whoIs(family, k)).filter((p) => p !== undefined);
   return (

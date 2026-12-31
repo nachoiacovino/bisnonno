@@ -14,7 +14,7 @@ import { ready } from './parts';
 import type { Family, Lang, NewNote, Note, Person, Picture, Report } from '@/lib/types';
 import { type Did, leave, taken, waiting, type Waiting, type Why } from '@/lib/waiting';
 
-export type View = 'check' | 'tree' | 'relatives' | 'map' | 'pictures' | 'stories';
+export type View = 'check' | 'tree' | 'relatives' | 'map' | 'pictures' | 'stories' | 'questions';
 type Files = Map<string, Uint8Array<ArrayBuffer>>;
 interface Known { id: string; key: string; owner?: string; title: string }
 /** Who came in on this browser, and how many people the tree in their account has. */

@@ -25,6 +25,7 @@ import { relation } from '@/lib/kin.js';
 import { look as lookNow, type Look as Colours, wear } from '@/lib/look';
 import { plain } from '@/lib/plain.js';
 import { sureOf } from '@/lib/proof.js';
+import { asSearched } from '@/lib/said.js';
 import { APP_LANGS, type AppSaid, count, inApp as T, lang, upper } from '@/lib/say';
 import { useStore } from '@/lib/store';
 import type { Family, Lang, Person } from '@/lib/types';
@@ -36,12 +37,13 @@ import { PersonPanel } from './person';
 import { Request } from './request';
 import { Section, SignedIn } from './section';
 import { Next } from './start';
+import { type Answers, Questions } from '@/components/tree/questions';
 import { TakeOut } from '@/components/tree/take-out';
-import { answered, api, app, asksAbout, bringTree, chatIsTab, go, host, joiner, kept, phone, see, type Tab, t, take, tabNow, toMap, turn, waitingFor } from './state';
+import { answered, api, app, asksAbout, bringTree, chatIsTab, go, host, joiner, kept, type Looked, phone, read, see, type Tab, t, take, tabNow, toMap, turn, waitingFor } from './state';
 
 /** What only the website has. */
 export interface Extras {
-  Top: ComponentType; More: ComponentType; Family: ComponentType; Comments: ComponentType<{ p: Person }>; Agent: ComponentType;
+  Top: ComponentType; More: ComponentType; Family: ComponentType; Comments: ComponentType<{ p: Person }>; /** Under a question. */ Answers: Answers; Agent: ComponentType;
   /** In Settings: who came in, at the top, and the rest at the end. */
   Account: ComponentType; Settings: ComponentType;
   /** How many comments nobody has read. */
@@ -60,7 +62,7 @@ export function App({ extras }: { extras?: Extras }) {
     addEventListener('paste', paste); addEventListener('dragover', over); addEventListener('dragleave', out); addEventListener('drop', drop);
     return () => { removeEventListener('paste', paste); removeEventListener('dragover', over); removeEventListener('dragleave', out); removeEventListener('drop', drop); };
   }, [], 'dom');
-  const family = s?.family, view = useMemo<TreeView | null>(() => family ? { family, see, place: hasMap(family) ? toMap : undefined, open: (p) => host.at(`/pages/${p.page}`), look: (list, i) => { pressed('picture'); app.set({ look: { list, i } }); }, title: (y) => plain(y.title, lang) ?? '', says: (y) => plain(y.says, lang) } : null, [family]);
+  const family = s && read(s.family), view = useMemo<TreeView | null>(() => family ? { family, see, place: hasMap(family) ? toMap : undefined, open: (p) => host.at(`/pages/${p.page}`), look: (list, i) => { pressed('picture'); app.set({ look: { list, i } }); }, title: (y) => plain(y.title, lang) ?? '', says: (y) => plain(y.says, lang) } : null, [family]);
   const full: Partial<Record<Tab, boolean>> = s ? { tree: true, relatives: !!s.family.root, map: !!s.family.root && hasMap(s.family), pictures: albumOf(s.family).length > 0, stories: !!s.family.stories?.length || dated(s.family), todo: true, chat: chatIsTab(small), family: !!extras && !!s.share } : {};
   // Somebody who has just come in to the website has one thing to do, so there is nothing else to press.
   const fresh = !!extras && !Object.keys(s?.family.people ?? {}).length, asked = tabNow(x.tab, small), tab = fresh ? 'chat' : full[asked] ? asked : 'tree', shown = fresh ? [] : (extras ? [...ORDER, 'chat' as const] : ['chat' as const, ...ORDER]).filter((k) => full[k]);
@@ -125,7 +127,7 @@ function Work({ tab, extras }: { tab: Tab; extras?: Extras }) {
   );
   return (
     <section key={tab} className="min-h-0 overflow-y-auto px-6 pt-6 pb-12 phone:px-4 phone:pt-5">
-      <div className={cn(tab === 'pictures' ? 'max-w-312' : 'max-w-168')}>{tab === 'pictures' ? <Album /> : tab === 'stories' ? <Telling stories={family.stories?.length ? <Stories /> : null} /> : tab === 'todo' ? <Todo searches={!extras} /> : extras && (tab === 'chat' ? <extras.Agent /> : <extras.Family />)}</div>
+      <div className={cn(tab === 'pictures' ? 'max-w-312' : 'max-w-168')}>{tab === 'pictures' ? <Album /> : tab === 'stories' ? <Telling stories={family.stories?.length ? <Stories /> : null} /> : tab === 'todo' ? <Todo extras={extras} /> : extras && (tab === 'chat' ? <extras.Agent /> : <extras.Family />)}</div>
     </section>
   );
 }
@@ -152,8 +154,8 @@ const Stories = () => { const { family, title } = useTree(); return family.stori
 const Relatives = () => { const { family } = useTree(), root = family.root ? family.people[family.root] : undefined; return <RelativesTab how={(p) => upper(relation(family as never, family.root, p.id, lang, { bare: !root?.living }) as string | null)} />; };
 
 /** What only a person can do: read a document, ask somebody, open a site that doesn't want robots. */
-function Todo({ searches }: { searches: boolean }) {
-  const { family } = useTree(), all = family.tasks.toReversed(), now = all.filter((x) => !x.done && !x.sent), out = all.filter((x) => x.sent && !x.done), past = all.filter((x) => x.done), links = waitingFor(family), twice = doublesOf(family).length;
+function Todo({ extras }: { extras?: Extras }) {
+  const { family } = useTree(), shared = useStore(app, (x) => !!x.s?.share), all = family.tasks.toReversed(), now = all.filter((x) => !x.done && !x.sent), out = all.filter((x) => x.sent && !x.done), past = all.filter((x) => x.done), links = waitingFor(family), twice = doublesOf(family).length;
   return (
     <>
       <h2 className="mb-4 text-[1.9rem]">{t.todo}</h2>
@@ -161,16 +163,18 @@ function Todo({ searches }: { searches: boolean }) {
       {now.map((x) => <Request key={x.id} x={x} />)}
       {!now.length && !links.length && !twice && !family.questions?.length && <p>{t.todoEmpty}</p>}
       <Doubles how={joiner} className={cn((now.length > 0 || links.length > 0) && 'mt-8')} />
-      {!!family.questions?.length && <section className="mt-10 first-of-type:mt-0"><h2 className="mb-3 text-[1.6rem]">{T('To ask the family', 'Para preguntarle a la familia', 'Что спросить у семьи')}</h2>{family.questions.map((x) => <article key={x.title} className="border-t py-4"><h3 className="text-[1.3rem]">{x.title}</h3><Paragraphs text={x.text} /></article>)}</section>}
+      {!!family.questions?.length && <section className="mt-10 first-of-type:mt-0"><h2 className="text-[1.6rem]">{T('To ask the family', 'Para preguntarle a la familia', 'Что спросить у семьи')}</h2>{extras && <Small className="mt-1">{shared ? T('They see these on their link, in "Questions", and can answer there. Their answers show up here.', 'Las ven en su enlace, en "Preguntas", y pueden responder ahí. Lo que respondan aparece acá.', 'Родные видят их по ссылке, в разделе «Вопросы», и могут там ответить. Ответы появятся здесь.') : T('Share the tree and your family can answer these.', 'Compartí el árbol y tu familia puede responderlas.', 'Поделитесь древом, и семья сможет ответить.')}</Small>}<div className="mt-4"><Questions Answers={extras?.Answers} /></div></section>}
       {out.length > 0 && <section className="mt-10"><h2 className="mb-4 text-[1.6rem]">{T('Waiting for an answer', 'Esperando respuesta', 'Ждём ответа')}</h2>{out.map((x) => <Request key={x.id} x={x} />)}</section>}
       {past.length > 0 && <Collapsible className="mt-10 border-t pt-3"><CollapsibleTrigger className="py-1 text-soft">{T('Already done', 'Ya hecho', 'Уже сделано')} ({past.length})</CollapsibleTrigger><CollapsibleContent><div className="mt-3">{past.map((x) => <Request key={x.id} x={x} />)}</div></CollapsibleContent></Collapsible>}
-      {searches && <Searches />}
+      {!extras && <Searches />}
     </>
   );
 }
 /** Every search, also the ones that found nothing. Folded: it's for whoever goes on searching. */
 export function Searches() {
   const { family } = useTree(), log = useStore(app, (x) => x.s?.log) ?? [], second = t.second as Record<string, string>, n = log.length + (family.searched?.length ?? 0);
+  // A translated search is kept as the family reads it, in one piece.
+  const inWords = (x: Looked) => { const { title, text } = asSearched(x), said = family.said?.[lang], told = said?.[text]; return told && <><h3 className="mb-1.5 text-[1.3rem]">{said[title] ?? title}</h3><Lines>{told}</Lines>{x.control && <Small className="mt-1">{t.control}: {x.control}</Small>}</>; };
   return n > 0 && (
     <Collapsible className="mt-10 border-t pt-3">
       <CollapsibleTrigger data-press="searches" className="py-1 text-[1.3rem]">{t.log} ({count(n)})</CollapsibleTrigger>
@@ -179,7 +183,7 @@ export function Searches() {
         {log.toReversed().map((x, i) => (
           <article key={log.length - i} className="border-t py-[1.1rem] [overflow-wrap:anywhere]">
             {x.type === 'second' ? <><h3 className="mb-1.5 text-[1.3rem]">{t.secondOf}: {x.child}, {x.parent}</h3><p>{second[x.result]}</p><Small className="mt-1">{t.saw(x as never)}</Small></>
-              : <><h3 className="mb-1.5 text-[1.3rem]">{[x.place, x.record, x.years].filter(Boolean).join(', ')}</h3><p>{x.result}</p><Small className="mt-1">{t.lookedFor}: {x.target}. {t.read}: {x.read}{x.control && `. ${t.control}: ${x.control}`}</Small></>}
+              : inWords(x) ?? <><h3 className="mb-1.5 text-[1.3rem]">{[x.place, x.record, x.years].filter(Boolean).join(', ')}</h3><p>{x.result}</p><Small className="mt-1">{t.lookedFor}: {x.target}. {t.read}: {x.read}{x.control && `. ${t.control}: ${x.control}`}</Small></>}
           </article>
         ))}
         {family.searched?.map((x, i) => <article key={`s${i}`} className="border-t py-[1.1rem]"><h3 className="mb-1.5 text-[1.3rem]">{x.title}</h3><Lines>{x.text}</Lines></article>)}
@@ -219,7 +223,7 @@ function Settings({ close, extras }: { close: () => void; extras?: Extras }) {
         {!host.online && <p className="mb-3">{t.folder}<br /><code className="text-[0.9rem]">{s.folder}</code></p>}
         <p><Download press="download tree" work={async () => saveAs([await (await answered('/api/tree.ged')).text()], 'family.ged', 'text/plain')}>{t.export}</Download><br /><span className={about}>{t.exportText}</span></p>
         <p className="mt-2"><Download press="download with photos" work={withPhotos}>{T('Download it with photos and scans', 'Descargarlo con fotos y documentos', 'Скачать с фото и документами')}</Download></p>
-        {!!s.family.root && <p className="mt-2"><Button variant="plain" data-press="print or excel" onClick={() => { close(); openWindow((shut) => <TakeOut family={s.family} title={t.tree} first="print" close={shut} />); }}>{T('Print it, or take it to Excel', 'Imprimirlo, o llevarlo a Excel', 'Распечатать или открыть в Excel')}</Button></p>}
+        {!!s.family.root && <p className="mt-2"><Button variant="plain" data-press="print or excel" onClick={() => { close(); openWindow((shut) => <TakeOut family={read(s.family)} title={t.tree} first="print" close={shut} />); }}>{T('Print it, or take it to Excel', 'Imprimirlo, o llevarlo a Excel', 'Распечатать или открыть в Excel')}</Button></p>}
         <p className="mt-2"><Bring /><br /><span className={about}>{t.bringText}</span></p>
       </Section>
       {extras && <extras.Settings />}
