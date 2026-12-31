@@ -3,7 +3,7 @@ import { happened } from './events.js';
 import { draw, place } from './fan.js';
 import { when } from './plain.js';
 import { ancestors, day, lang, T } from './say';
-import type { Family, Happening, Link, Person } from './types';
+import type { Family, Happening, Person } from './types';
 
 /** Millimetres, lying down. */
 const PAPERS = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], Letter: [279.4, 215.9], Tabloid: [431.8, 279.4] } as const;
@@ -13,18 +13,18 @@ const EDGE = 10, REST = 26, PX = 96 / 25.4;
 const FINE = 1.3;
 
 /** How many generations back the tree goes. */
-export const deep = (family: Family) => (place(family as never) as { id: string | null; g: number }[]).reduce((n, s) => (s.id ? Math.max(n, s.g) : n), 0);
+export const deep = (family: Family) => place(family).reduce((n, s) => (s.id ? Math.max(n, s.g) : n), 0);
 const node = (tag: string, props: Record<string, string> = {}, ...kids: (Node | string)[]) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) e.setAttribute(k, v); e.append(...kids); return e; };
 
 /** What is known about somebody, in a line. Of somebody who may be alive, only the name, as in the drawing. */
 function line(p: Person) {
-  const say = (e: Happening | undefined, word: string) => (e?.date || e?.place ? `${e.what ? happened(e as never, lang) : word} ${[when(e.date, lang), e.place].filter(Boolean).join(', ')}` : '');
+  const say = (e: Happening | undefined, word: string) => (e?.date || e?.place ? `${e.what ? happened(e, lang) : word} ${[when(e.date, lang), e.place].filter(Boolean).join(', ')}` : '');
   const text = p.living ? '' : [say(p.birth, T('Born', 'Nació', 'Рождение:', 'Nascimento', 'Geboren')), say(p.death, T('Died', 'Murió', 'Смерть:', 'Morte', 'Gestorben'))].filter(Boolean).join('. ');
   return node('li', {}, node('b', {}, p.name), ...(text ? [node('br'), text] : []));
 }
 function everybody(family: Family, rings: number) {
   const groups: Person[][] = [], seen = new Set<string>();
-  for (const s of place(family as never) as { id: string | null; g: number }[]) if (s.id && s.g <= rings && !seen.has(s.id)) { seen.add(s.id); (groups[s.g] ??= []).push(family.people[s.id]); }
+  for (const s of place(family)) if (s.id && s.g <= rings && !seen.has(s.id)) { seen.add(s.id); (groups[s.g] ??= []).push(family.people[s.id]); }
   const rest = Object.values(family.people).filter((p) => !seen.has(p.id)).sort((a, b) => a.name.localeCompare(b.name, lang));
   const part = (title: string, list: Person[]) => [node('h2', {}, title), node('ul', {}, ...list.map(line))];
   return node('section', { class: 'everybody' }, ...groups.flatMap((g, i) => part(ancestors(i) ?? T(`Generation ${i}`, `Generación ${i}`, `${i}-е поколение`, `Geração ${i}`, `Generation ${i}`), g)), ...(rest.length ? part(T('Everybody else', 'Los demás', 'Остальные', 'Os demais', 'Alle anderen'), rest) : []));
@@ -34,7 +34,7 @@ function everybody(family: Family, rings: number) {
 export function lay(family: Family, { title, size, rings, all }: { title: string; size: Size; rings: number; all: boolean }) {
   const [w, h] = PAPERS[size], wide = w - EDGE * 2, high = h - EDGE * 2 - REST, told = family.links.some((l) => l.said || l.checked || l.grade === 'proven');
   // Stripes tell what is sure from what isn't. When nobody has said, everything would be striped, so it goes in plain colours and the foot says it.
-  const svg = draw(family as never, { still: true, rings, words: { tree: title }, grade: (l: Link) => (told ? l.said ?? l.grade : 'proven') } as never) as unknown as SVGSVGElement & { write: () => number };
+  const svg = draw(family, { still: true, rings, words: { tree: title }, grade: (l) => (told ? l.said ?? l.grade : 'proven') });
   const note = told ? T('Striped: probable. Dotted: nobody yet.', 'Rayado: probable. Punteado: todavía nadie.', 'Полоски: вероятно. Точки: пока никого.', 'Listrado: provável. Pontilhado: ninguém ainda.', 'Gestreift: wahrscheinlich. Gepunktet: noch niemand.') : T('From the file. Nobody has checked it here. Dotted: nobody yet.', 'Del archivo. Acá nadie lo revisó. Punteado: todavía nadie.', 'Из файла, здесь не проверено. Точки: пока никого.', 'Do arquivo. Ninguém conferiu aqui. Pontilhado: ninguém ainda.', 'Aus der Datei. Hier hat es niemand geprüft. Gepunktet: noch niemand.');
   const paper = node('div', { id: 'on-paper', 'aria-hidden': 'true', style: `width:${wide * PX * FINE}px` },
     node('style', {}, `@page{size:${w}mm ${h}mm;margin:${EDGE}mm}#on-paper .fan{height:${high * PX * FINE}px}@media print{#on-paper .fan{height:${high}mm}}`),

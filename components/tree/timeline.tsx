@@ -7,7 +7,7 @@ import { when } from '@/lib/plain.js';
 import { lang, T } from '@/lib/say';
 import { once } from '@/lib/store';
 import { timeline, yearOf } from '@/lib/time.js';
-import type { Family, Happening, Person } from '@/lib/types';
+import type { Family, Person } from '@/lib/types';
 import { yearText } from '@/lib/years.js';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -15,9 +15,8 @@ import { Dot, Names, Partly, seatsOf, Unsure } from './bits';
 import { useTree } from './context';
 import { travelsOf } from './pictures';
 
-type Row = { people: Person[]; event: Happening };
-const everybodyIn = once((f: Family) => timeline(f as never) as Row[]);
-const lineIn = once((f: Family) => timeline(f as never, new Set(seatsOf(f).map((s) => s.id).filter(Boolean)) as never) as Row[]);
+const everybodyIn = once((f: Family) => timeline(f));
+const lineIn = once((f: Family) => timeline(f, new Set(seatsOf(f).flatMap((s) => s.id ?? []))));
 /** Only a tree with dates has a timeline. */
 export const dated = once((f: Family) => Object.values(f.people).some((p) => !p.living && [p.birth, p.death, ...(p.life ?? [])].some((e) => yearOf(e) !== null)));
 

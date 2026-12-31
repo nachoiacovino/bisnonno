@@ -58,7 +58,7 @@ export let host: Host = { online: false, at: (p) => p };
 export let t = words as Record<string, never> & typeof words;
 export const kept = () => { const { s } = get(); if (!s) throw new Error('Not loaded yet'); return s; };
 /** The tree on screen: in the language of the app, where the tree has it. What is shared or counted is always the one that came. */
-export const read = once((family: Family) => inTongue(family as never, lang) as Family);
+export const read = once((family: Family) => inTongue(family, lang));
 
 const narrow = '(max-width: 800px)';
 const isPhone = () => matchMedia(narrow).matches;

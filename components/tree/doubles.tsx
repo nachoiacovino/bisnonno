@@ -80,7 +80,7 @@ function Compare({ a, b, how, close }: { a: string; b: string; how: Joiner; clos
       [T('Name', 'Nombre', 'Имя', 'Nome', 'Name'), (p) => p.name],
       [T('Born', 'Nació', 'Рождение', 'Nascimento', 'Geboren'), (p) => (p.living ? '' : at(p.birth))], [T('Died', 'Murió', 'Смерть', 'Morte', 'Gestorben'), (p) => at(p.death)],
       [say('parents'), (p) => names(solid.filter((l) => l.child === p.id).map((l) => l.parent))],
-      [say('partner'), (p) => names([...(partners(family as never, p.id) as unknown as Map<string, boolean>).keys()])],
+      [say('partner'), (p) => names([...partners(family, p.id).keys()])],
       [say('children'), (p) => names(solid.filter((l) => l.parent === p.id).map((l) => l.child))],
       [T('Sources', 'Fuentes', 'Источники', 'Fontes', 'Quellen'), (p) => String(p.sources?.length || '')],
     ];

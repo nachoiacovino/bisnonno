@@ -36,7 +36,7 @@ export interface Speaker {
 
 const quiet = 'text-[0.9rem] text-soft';
 /** How somebody is related to whoever is reading. */
-const kin = (family: Family, me: Person | undefined, p?: Person) => (me && p && p !== me ? (relation(family as never, me.id, p.id, lang) as string | null) : null);
+const kin = (family: Family, me: Person | undefined, p?: Person) => (me && p && p !== me ? relation(family, me.id, p.id, lang) : null);
 
 function Words({ n, by, first }: { n: Note; by: Speaker; first?: Thread }) {
   const { family } = useTree(), [busy, setBusy] = useState(false), [error, setError] = useState(''), who = whoIs(family, n.who), how = kin(family, by.me, who);

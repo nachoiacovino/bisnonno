@@ -65,7 +65,7 @@ export function Relatives({ p, mark }: { p: Person; mark: (l: Link) => ReactNode
       <h3 className="mt-3.5 mb-1.5 text-[1.3rem]">{say('family')}</h3>
       {up.length ? up.map((l) => { const x = people[l.parent]; return row(x.id, say(x.sex === 'M' ? 'father' : x.sex === 'F' ? 'mother' : 'parents'), [one(x, mark(l))]); })
         : <div className="grid grid-cols-[6.2rem_minmax(0,1fr)] gap-x-3 border-t"><h4 className="py-3 text-[0.88rem] text-soft">{say('parents')}</h4><p className="py-2.5">{say('unknown')}</p></div>}
-      {[...(partners(family as never, p.id) as unknown as Map<string, boolean>)].map(([id, wed]) => row(id, say(!wed || !people[id].sex ? 'partner' : people[id].sex === 'F' ? 'wife' : 'husband'), [one(people[id])]))}
+      {[...partners(family, p.id)].map(([id, wed]) => row(id, say(!wed || !people[id].sex ? 'partner' : people[id].sex === 'F' ? 'wife' : 'husband'), [one(people[id])]))}
       {row('children', say('children'), sorted(solid.filter((l) => l.parent === p.id).map((l) => l.child)).map((x) => one(x)))}
       {row('siblings', say('siblings'), sorted(solid.filter((l) => parents.has(l.parent) && l.child !== p.id).map((l) => l.child)).map((x) => one(x)))}
     </section>
@@ -76,7 +76,7 @@ export function Relatives({ p, mark }: { p: Person; mark: (l: Link) => ReactNode
 export function Doubts({ p }: { p: Person }) {
   const { family } = useTree();
   if (p.living) return null;
-  const all = doubts(p as never, undefined, family.links.filter((l) => l.child === p.id && l.grade !== 'lead').map((l) => family.people[l.parent]).filter((x) => !x.living) as never) as string[];
+  const all = doubts(p, undefined, family.links.filter((l) => l.child === p.id && l.grade !== 'lead').map((l) => family.people[l.parent]).filter((x) => !x.living));
   return all.length > 0 && <div role="note" className="my-3 border-l-[3px] border-stamp py-0.5 pl-3"><b className="font-semibold">{T('Something doesn\'t fit here', 'Acá hay algo que no cierra', 'Здесь что-то не сходится', 'Há algo que não bate aqui', 'Hier passt etwas nicht')}</b>{all.map((x) => <p key={x} className="mt-0.5">{plain(x, lang)}</p>)}</div>;
 }
 

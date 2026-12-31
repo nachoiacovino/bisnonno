@@ -13,9 +13,8 @@ import type { Family, Grade, Person } from '@/lib/types';
 import { yearText } from '@/lib/years.js';
 import type { Zoomable } from './fan';
 
-interface Seat { id: string | null; of?: string; g: number; slot: number; link?: import('@/lib/types').Link }
 /** Who sits where in the drawing. */
-export const seatsOf = once((f: Family) => place(f as never) as Seat[]);
+export const seatsOf = once((f: Family) => place(f));
 
 export const GRADES = (g?: string) => ({ proven: T('Proven', 'Probado', 'Подтверждено', 'Provado', 'Belegt'), family: T('The family knows', 'Lo sabe la familia', 'Знает семья', 'A família sabe', 'Die Familie weiß es'), probable: T('Probable', 'Probable', 'Вероятно', 'Provável', 'Wahrscheinlich'), lead: T('Not sure', 'Sin confirmar', 'Не подтверждено', 'Não confirmado', 'Nicht sicher') } as Record<string, string>)[g ?? ''];
 /** For the key under the tree: what a solid color means when the family knows some of it. */

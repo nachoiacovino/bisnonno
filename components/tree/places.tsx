@@ -7,7 +7,7 @@ import { known } from '@/lib/map.js';
 import { when } from '@/lib/plain.js';
 import { count, lang, some, T } from '@/lib/say';
 import { together, yearOf } from '@/lib/time.js';
-import type { Family, Happening, Person, Place } from '@/lib/types';
+import type { Family, Place } from '@/lib/types';
 import { Close, Legend, Lines, Names, Partly, Small, Unsure, Zooms } from './bits';
 import { Chart } from './chart';
 import { useTree } from './context';
@@ -42,7 +42,7 @@ export function MapStage({ picked, onPick }: { picked: string | null; onPick: (i
 
 /** Every place, with the ones most of the family passed through first. */
 export function PlaceList({ onPick }: { onPick: (id: string) => void }) {
-  const { family } = useTree(), ours = known(family as never, travelsOf(family).here as never) as Place[], rest = Object.values(family.places ?? {}).filter((p) => !ours.includes(p));
+  const { family } = useTree(), ours = known(family, travelsOf(family).here), rest = Object.values(family.places ?? {}).filter((p) => !ours.includes(p));
   const row = (p: Place) => <li key={p.id} className="border-t"><Button variant="name" className="min-h-11 w-full py-2" onClick={() => onPick(p.id)}>{p.name}<span className="block text-[0.9rem] text-soft">{reason(family, p)}</span></Button></li>;
   return (
     <>
@@ -59,7 +59,7 @@ export function PlaceList({ onPick }: { onPick: (id: string) => void }) {
 export function PlacePanel({ id, close, children }: { id: string; close: () => void; children?: ReactNode }) {
   const { family, see } = useTree(), p = family.places?.[id];
   if (!p) return null;
-  const all = together(family as never, (travelsOf(family).here.get(id) ?? []) as never) as { people: Person[]; event: Happening }[], shots = albumOf(family).filter((x) => x.at === id);
+  const all = together(family, travelsOf(family).here.get(id) ?? []), shots = albumOf(family).filter((x) => x.at === id);
   return (
     <>
       <Close onClick={close} />

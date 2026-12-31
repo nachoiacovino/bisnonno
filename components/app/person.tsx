@@ -58,8 +58,8 @@ function Parent({ l }: { l: Link }) {
 
 export function PersonPanel({ p, Comments }: { p: Person; Comments?: ComponentType<{ p: Person }> }) {
   const { family } = useTree(), live = useStore(app, (s) => !!s.live), mode = useStore(app, (s) => s.s?.account.mode);
-  const links = family.links.filter((l) => l.child === p.id), solid = links.filter((l) => l.grade !== 'lead'), leads = links.filter((l) => l.grade === 'lead'), who = upper(relation(family as never, family.root, p.id, lang, { bare: true }) as string | null);
-  const papers = papersOf(family, p), about = notesIn(p.notes, lang) as string | undefined;
+  const links = family.links.filter((l) => l.child === p.id), solid = links.filter((l) => l.grade !== 'lead'), leads = links.filter((l) => l.grade === 'lead'), who = upper(relation(family, family.root, p.id, lang, { bare: true }));
+  const papers = papersOf(family, p), about = notesIn(p.notes, lang);
   return (
     <>
       <Close onClick={() => see(null)} />

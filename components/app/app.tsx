@@ -151,7 +151,7 @@ function TreeStage({ p, extras }: { p?: Person; extras?: Extras }) {
 
 const Stories = () => { const { family, title } = useTree(); return family.stories?.map((x) => <section key={x.title} className="mt-10 first:mt-0"><h2 className="text-[1.9rem]">{x.title}</h2><Paragraphs text={x.text} /><From sources={x.sources} title={title} /></section>); };
 /** Whoever keeps the tree is usually who it starts from, and then a cousin is "your cousin". */
-const Relatives = () => { const { family } = useTree(), root = family.root ? family.people[family.root] : undefined; return <RelativesTab how={(p) => upper(relation(family as never, family.root, p.id, lang, { bare: !root?.living }) as string | null)} />; };
+const Relatives = () => { const { family } = useTree(), root = family.root ? family.people[family.root] : undefined; return <RelativesTab how={(p) => upper(relation(family, family.root, p.id, lang, { bare: !root?.living }))} />; };
 
 /** What only a person can do: read a document, ask somebody, open a site that doesn't want robots. */
 function Todo({ extras }: { extras?: Extras }) {

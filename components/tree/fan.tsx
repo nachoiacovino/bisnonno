@@ -2,12 +2,10 @@
 
 import { type Ref, useEffectEvent, useImperativeHandle, useRef } from 'react';
 import { useExternalSync } from '@/hooks/use-external-sync';
-import { draw } from '@/lib/fan.js';
+import { draw, type Drawing } from '@/lib/fan.js';
 import type { Family, Link } from '@/lib/types';
 
 export interface Zoomable { zoom: (k: number) => void; whole: () => void }
-type Drawing = SVGSVGElement & Zoomable;
-
 type FanWords = Record<'tree' | 'proven' | 'family' | 'probable' | 'lead', string>;
 
 /** The tree as a half circle. lib/fan.js draws it, and choosing somebody only changes that seat: a big tree has thousands. */
@@ -16,7 +14,7 @@ export function Fan({ family, picked, words, grade, onPick, ref, className }: { 
   const pick = useEffectEvent((id: string) => onPick(id)), graded = useEffectEvent((l: Link) => (grade ? grade(l) : l.grade));
   useImperativeHandle(ref, () => ({ zoom: (k) => svg.current?.zoom(k), whole: () => svg.current?.whole() }), []);
   useExternalSync(() => {
-    const at = draw(family as never, { words, onPick: (id: string) => pick(id), picked: undefined, grade: (l: Link) => graded(l) } as never) as unknown as Drawing;
+    const at = draw(family, { words, onPick: (id) => pick(id), grade: (l) => graded(l) });
     svg.current = at;
     box.current?.replaceChildren(at);
   }, [family, words], 'dom');

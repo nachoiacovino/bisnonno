@@ -57,7 +57,7 @@ function way(p: Person) {
 }
 /** Everybody who isn't an ancestor, with those who come from the same couple, and what is known about each branch. */
 const cousinsOf = (family: Family, eye: string | null) => {
-  const groups = relatives(family as never, eye) as unknown as Group[], alone = new Set<About>(family.branches), branches = new Map<Group, About[]>();
+  const groups = relatives(family, eye), alone = new Set<About>(family.branches), branches = new Map<Group, About[]>();
   for (const g of groups) { const refs = new Set(g.tops.map((id) => keyOf(family.people[id]))), mine = [...alone].filter((b) => b.people.some((x) => refs.has(x))); branches.set(g, mine); for (const b of mine) alone.delete(b); }
   return { groups, branches, left: [...alone] };
 };
@@ -116,7 +116,7 @@ function Cousins({ eye, me, how, ask }: Show & { eye: string | null }) {
 
 /** twice: people who may be here two times, for whoever can put them together. */
 export function RelativesTab({ me, how, ask, twice }: Show & { twice?: ReactNode }) {
-  const { family } = useTree(), eye = me?.id ?? family.root, [all, setAll] = useState(false), cousins = useMemo(() => !!family.branches?.length || hasRelatives(family as never, eye), [family, eye]);
+  const { family } = useTree(), eye = me?.id ?? family.root, [all, setAll] = useState(false), cousins = useMemo(() => !!family.branches?.length || hasRelatives(family, eye), [family, eye]);
   if (!cousins) return <Everybody twice={twice} />;
   return (
     <>

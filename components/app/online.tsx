@@ -20,7 +20,7 @@ import { count, inApp as T, lang, LANGS } from '@/lib/say';
 import { each } from '@/lib/shared.js';
 import { createStore, useStore } from '@/lib/store';
 import { inside as cameIn, threads } from '@/lib/talk.js';
-import type { Family, Lang, Note, Person } from '@/lib/types';
+import type { Lang, Note, Person } from '@/lib/types';
 import type { Waiting } from '@/lib/waiting';
 import { apart, filesOf, forFamily, secret, settle, Shared as Vault, standing } from '@/lib/vault.js';
 import { chosen, online, speak } from '@/lib/words.js';
@@ -37,7 +37,7 @@ import { App, type Extras } from './app';
 import { answered, api, app, type FamilyLink, type Heard, heard, type Host, kept, load, see, start } from './state';
 
 const t = online as NonNullable<typeof online>;
-const open = (s: { id: string; key: string; owner?: string }) => new Vault({ owner: undefined, ...s }) as unknown as Shared;
+const open = (s: { id: string; key: string; owner?: string }) => new Vault(s);
 /** The link opens in the language of the family, when somebody chose one. The app stays in the one of whoever keeps the tree. */
 const readsIn = (s: FamilyLink) => [s.reads, s.lang].find(isLang) ?? lang;
 const linkTo = (s: FamilyLink, more?: { owner: boolean }) => open(s).link(location.origin + PAGES[readsIn(s)], more);
@@ -109,17 +109,17 @@ async function publish(share: FamilyLink, sure = false) {
   const there = (await family.open()).value, s = kept(), pics: Record<string, string> = {};
   // A file put in the link by hand may have more than the account. That one stays until somebody brings it here.
   if (apart(there, share) && !sure) return keep({ ...share, version: s.version });
-  const { data, todo } = forFamily(s.family as never, { whole: share.whole, log: s.log, title: share.title } as never) as unknown as { data: Family; todo: { key: string; page: string; size: number; put: (name: string) => void }[] };
-  const to = family, up = standing(there, share) as Record<string, string>;
+  const { data, todo } = forFamily(s.family, { whole: share.whole, log: s.log, title: share.title });
+  const to = family, up = standing(there, share);
   await each(todo, 4, async (x) => { try { x.put(pics[x.key] = up[x.key] ?? await again(async () => to.addPicture(await picture(x.page, x.size)))); } catch (e) { if ((e as { status?: number }).status !== undefined) throw e; console.error(e); } });
-  await family.replace({ title: share.title, data: settle(data) as Family, account: true });
+  await family.replace({ title: share.title, data: settle(data), account: true });
   await keep({ ...share, pics, version: s.version });
 }
 /** Everything the link has that the account doesn't: scans, photos, places, stories. After this the account is the only place to change them. */
 async function gather(tell: (x: string) => void) {
   const share = kept().share;
   if (!family || !share) return;
-  const from = family, { value } = await from.open(), all = filesOf(value.data as never);
+  const from = family, { value } = await from.open(), all = filesOf(value.data);
   const pages = await addPages(all.map((name) => ({ name, get: async () => (await from.picture(name)).split(',')[1] })), tell);
   await api('/api/gather', { file: await packed(new Blob([JSON.stringify(value.data)])), pages });
   await load();
@@ -176,7 +176,7 @@ function Invite() {
     setBusy(true); setSaid(T('Locking it…', 'Cifrando…', 'Шифруем…')); sharing = true;
     try {
       const title = name.trim() || ourFamily;
-      family = (await Vault.create({ title, data: { people: {}, links: [], sources: {}, tasks: [], root: null } })) as unknown as Shared;
+      family = await Vault.create({ title, data: { people: {}, links: [], sources: {}, tasks: [], root: null } });
       await publish({ id: family.id, key: family.key, owner: family.owner ?? '', title, pics: {}, version: 0, lang, whole: true });
       ours.set({ notes: [] });
     } catch (e) { console.error(e); setBusy(false); setSaid(failed()); } finally { sharing = false; }
@@ -194,7 +194,7 @@ function Invite() {
 /** The link, in the language of whoever gets it, and what they would still read in another one. */
 function Reads({ share }: { share: FamilyLink }) {
   const s = useStore(app, (x) => x.s), [to, setTo] = useState<Lang>(readsIn(share)), [said, setSaid] = useState(''), tree = s?.family, log = s?.log;
-  const texts = useMemo(() => (tree ? toSay(forFamily(tree as never, { whole: share.whole, log, title: share.title } as never).data) : []), [tree, log, share.whole, share.title]);
+  const texts = useMemo(() => (tree ? toSay(forFamily(tree, { whole: share.whole, log, title: share.title }).data) : []), [tree, log, share.whole, share.title]);
   const { ready, of } = howMuch(texts, to), left = of - ready, name = new Intl.DisplayNames([lang], { type: 'language' }).of(to) ?? LANGS[to];
   const pick = async (l: Lang) => { setTo(l); setSaid(''); try { await keep({ ...(kept().share ?? share), reads: l }); } catch (e) { console.error(e); setSaid(failed()); } };
   return (

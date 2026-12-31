@@ -14,9 +14,8 @@ import { once, useStore } from '@/lib/store';
 import type { Family } from '@/lib/types';
 import * as tree from './state';
 
-interface Step { child: string; parents: string[]; g: number; on: 'link' | 'person' | 'tree' | 'nothing'; above: number }
-interface Found { line: Step[]; impossible: { child: string; parent: string; why: string }[]; others: { child: string; parents: string[] }[]; dates: { id: string; why: string }[] }
-const checked = once((f: Family) => check(f as never) as unknown as Found);
+type Step = ReturnType<typeof check>['line'][number];
+const checked = once((f: Family) => check(f));
 
 /** Somebody, and what there is to say about them. */
 function Row({ id, children }: { id: string; children: ReactNode }) {

@@ -52,7 +52,7 @@ const NOTHING = { raw: null, title: '', shared: null, notes: [], view: 'tree', s
 export const store = createStore<State>({ ...NOTHING, problem: '', mine: [] });
 const { get, set } = store;
 
-const translated = once((raw: Family) => inTongue(raw as never, lang) as Family);
+const translated = once((raw: Family) => inTongue(raw, lang));
 let last: { from: Family; root: string | null; is: Family } | null = null;
 /** The tree on screen: in the reader's language, and starting from whoever it should. */
 export function familyOf({ raw, root }: Pick<State, 'raw' | 'root'>): Family | null {
@@ -78,7 +78,7 @@ const hasParents = (f: Family, id: string) => f.links.some((l) => l.child === id
 /** The tree starts from whoever is looking, if their parents are in it. */
 const rootFor = (raw: Family, start: string | null, me?: string) => { const p = me ? whoIs(raw, me) : undefined; return p && hasParents(raw, p.id) ? p.id : start && raw.people[start] ? start : raw.root; };
 /** How they're related to whoever is looking. Until we know who that is, only what makes sense for everybody. */
-export const kinOf = (p: Person) => upper(relation(family() as never, meIn(get())?.id ?? get().root, p.id, lang, { bare: !meIn(get()) } as never) as string | null);
+export const kinOf = (p: Person) => upper(relation(family(), meIn(get())?.id ?? get().root, p.id, lang, { bare: !meIn(get()) }));
 
 /** What went wrong, for people. */
 export const say = (e: unknown) => {
@@ -137,7 +137,7 @@ export async function load(file: File, again = false): Promise<{ report: Report 
   if (get().shared) history.pushState(null, '', page());
   set({ problem: T('Reading…', 'Leyendo…', 'Читаем…', 'Lendo…', 'Wird gelesen…') });
   try {
-    const { readWithPictures } = await ready.reader(), { data, report, files } = (await readWithPictures(new Uint8Array(await file.arrayBuffer()), file.name)) as unknown as { data: Family; report: Report; files: Files };
+    const { readWithPictures } = await ready.reader(), { data, report, files } = await readWithPictures(new Uint8Array(await file.arrayBuffer()), file.name);
     for (const u of urls.values()) URL.revokeObjectURL(u);
     urls.clear(); freshTree();
     set({ ...NOTHING, problem: '', raw: withScans(data), root: data.root, files, file, title: file.name.replace(/\.\w+$/, '').replace(/[_-]+/g, ' ') });
@@ -159,7 +159,7 @@ export const begin = (id: string) => set({ root: id });
 export async function tryIt(stay = false, spoiled = false) {
   const { family: whole, notes, pages } = await ready.sample(lang);
   for (const l of whole.links) if (l.grade !== 'lead') l.said = l.grade;
-  const data = spoiled ? ((await import('@/lib/check.js')).spoil(whole) as Family) : whole;
+  const data = spoiled ? (await import('@/lib/check.js')).spoil(whole) : whole;
   freshTree(); samplePages = pages;
   set({ ...NOTHING, raw: data, root: data.root, notes, invented: true, title: T('An invented family', 'Una familia inventada', 'Вымышленная семья', 'Uma família inventada', 'Eine erfundene Familie') });
   if (stay) history.replaceState(here(), ''); else history.pushState(here(), '');
@@ -174,7 +174,7 @@ export function show(data: Family, only: (file: string) => string) {
 async function visit() { try { return await arrive(); } finally { delete document.documentElement.dataset.opening; } }
 /** Says 'apart' when they came back from their account to make a link only for this tree. */
 async function arrive(): Promise<'apart' | undefined> {
-  const s = location.hash.length > 1 ? ((await ready.vault()).Shared.from(location.hash) as Shared | null) : null;
+  const s = location.hash.length > 1 ? ((await ready.vault()).Shared.from(location.hash)) : null;
   if (!s) {
     if (get().raw) return;
     set({ mine: known() });
@@ -298,10 +298,10 @@ async function send(s: Shared, data: Family, files: Files, tell: (x: string) => 
 export async function share(name: string, hide: boolean, tell: (x: string) => void) {
   const { raw, root, files } = get(), title = name.trim() || get().title, { Shared: Vault, withoutLiving } = await ready.vault();
   if (!raw) return;
-  const whole = { ...raw, root }, data = structuredClone(hide ? (withoutLiving(whole) as Family) : whole);
+  const whole = { ...raw, root }, data = structuredClone(hide ? withoutLiving(whole) : whole);
   let s: Shared | null = null;
   try {
-    s = (await Vault.create({ title, data: { ...data, pictures: undefined } })) as unknown as Shared;
+    s = await Vault.create({ title, data: { ...data, pictures: undefined } });
     if (data.pictures?.length) { await send(s, data, files, tell); await s.replace({ title, data }); }
   } catch (e) { await s?.remove().catch(() => {}); throw e; }
   counted('family_link_made', { where: 'page' });
@@ -320,7 +320,7 @@ function carry(data: Family) {
   return data;
 }
 export async function replaceWith(file: File, tell: (x: string) => void) {
-  const { readWithPictures } = await ready.reader(), { withoutLiving } = await ready.vault(), came = (await readWithPictures(new Uint8Array(await file.arrayBuffer()), file.name)) as unknown as { data: Family; files: Files }, next = withoutLiving(carry(came.data)) as Family, s = shared();
+  const { readWithPictures } = await ready.reader(), { withoutLiving } = await ready.vault(), came = await readWithPictures(new Uint8Array(await file.arrayBuffer()), file.name), next = withoutLiving(carry(came.data)), s = shared();
   await send(s, next, came.files, tell);
   await s.replace({ title: get().title, data: next, kept: true });
   set({ raw: withScans(next), files: came.files, kept: true, start: next.root, root: rootFor(next, next.root, get().me), side: null });
@@ -341,7 +341,7 @@ async function put(raw: Family, start: string | null, root: string | null) {
 async function change(work: (t: unknown, rules: Awaited<ReturnType<typeof ready.rules>>) => void) {
   const rules = await ready.rules(), t = new rules.Tree({ data: structuredClone(same()) } as never);
   work(t, rules);
-  return t.data as unknown as Family;
+  return t.data;
 }
 export const joiner = {
   async merge(stays: string, goes: string) {

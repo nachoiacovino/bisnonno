@@ -27,7 +27,7 @@ const SURE: [Picture['sure'], Said | null, Said][] = [
 const peopleOf = (f: Family, p: Picture) => [...new Set(p.people.map((k) => whoIs(f, k)).filter((x) => x !== undefined))];
 /** Scans go with their document, not in the album. */
 export const albumOf = once((f: Family) => (f.pictures ?? []).filter((p) => !p.paper && (p.page || p.file || p.path)));
-export const travelsOf = once((f: Family) => travels(f as never) as unknown as { here: Map<string, { person: Person; event: import('@/lib/types').Happening }[]>; moves: unknown[]; side: Map<string, number> });
+export const travelsOf = once((f: Family) => travels(f));
 
 /** The colours of the grandparents a picture has to do with: through its people, or through whoever lived in that place. */
 function sidesOf(f: Family, p: Picture) {
