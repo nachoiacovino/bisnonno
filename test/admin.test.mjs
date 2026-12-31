@@ -61,7 +61,7 @@ test('without the setting nobody gets in', async (t) => {
 test('what the page asks for is checked again, and there is only looking', async (t) => {
   const w = await start(t), boss = await w.come(BOSS), ana = await w.come('ana@example.com'), id = await w.id('ana@example.com');
   await ana.post('import', { file: ged, name: 'x.ged' });
-  const { page } = (await ana.post('page', { file: PNG })).body, path = `picture/${id}/${page.replace('.', '-')}`;
+  const [page] = (await ana.post('pages', { files: [PNG] })).body.pages, path = `picture/${id}/${page.replace('.', '-')}`;
   for (const p of [`tree/${id}`, path]) {
     const r = await w.ask(p, { cookie: boss.cookie });
     assert.equal(r.status, 200, p); assert.match(r.headers.get('cache-control'), /no-store/); assert.match(r.headers.get('x-robots-tag'), /noindex/);

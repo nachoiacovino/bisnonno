@@ -19,7 +19,7 @@ export type View = 'check' | 'tree' | 'relatives' | 'map' | 'pictures' | 'storie
 type Files = Map<string, Uint8Array<ArrayBuffer>>;
 interface Known { id: string; key: string; owner?: string; title: string }
 /** Who came in on this browser, and how many people the tree in their account has. */
-export interface Who { email: string | null; people: number }
+interface Who { email: string | null; people: number }
 type Failure = Error & { status?: number };
 
 interface State {
@@ -74,7 +74,7 @@ export const wrote = (id: string) => id.startsWith(TRIED) || mem.get<string[]>('
 export const myName = () => mem.get('name', '');
 
 export const meIn = (s: State) => { const f = familyOf(s); return f && s.me ? whoIs(f, s.me) : undefined; };
-export const hasParents = (f: Family, id: string) => f.links.some((l) => l.child === id && l.grade !== 'lead');
+const hasParents = (f: Family, id: string) => f.links.some((l) => l.child === id && l.grade !== 'lead');
 /** The tree starts from whoever is looking, if their parents are in it. */
 const rootFor = (raw: Family, start: string | null, me?: string) => { const p = me ? whoIs(raw, me) : undefined; return p && hasParents(raw, p.id) ? p.id : start && raw.people[start] ? start : raw.root; };
 /** How they're related to whoever is looking. Until we know who that is, only what makes sense for everybody. */
@@ -110,7 +110,7 @@ export const closeLook = () => { if (history.state?.look != null) history.back()
 export const leaveLook = (to: { view?: View; side?: string | null }) => { history.replaceState(here(), ''); go(to); };
 export const startFrom = (id: string) => { set({ root: id }); go({ view: 'tree' }); };
 
-export function home() { set({ ...NOTHING, mine: known() }); }
+function home() { set({ ...NOTHING, mine: known() }); }
 /** Where this page is, for what gets counted. Only looking at somebody's tree isn't using it. */
 export const countedAs = ({ only, invented, shared: s }: State) => (only ? null : invented ? 'demo' : s ? 'link' : 'file');
 export const another = () => { void taken(); history.pushState(null, '', page()); home(); };
@@ -171,7 +171,7 @@ export function show(data: Family, only: (file: string) => string) {
   history.replaceState(here(), '');
 }
 /** Opens what the address says. Until it's open, or it can't be, the page only says that it's opening. */
-export async function visit() { try { return await arrive(); } finally { delete document.documentElement.dataset.opening; } }
+async function visit() { try { return await arrive(); } finally { delete document.documentElement.dataset.opening; } }
 /** Says 'apart' when they came back from their account to make a link only for this tree. */
 async function arrive(): Promise<'apart' | undefined> {
   const s = location.hash.length > 1 ? ((await ready.vault()).Shared.from(location.hash) as Shared | null) : null;

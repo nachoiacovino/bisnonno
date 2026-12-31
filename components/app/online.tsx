@@ -42,7 +42,7 @@ const open = (s: { id: string; key: string; owner?: string }) => new Vault({ own
 const readsIn = (s: FamilyLink) => [s.reads, s.lang].find(isLang) ?? lang;
 const linkTo = (s: FamilyLink, more?: { owner: boolean }) => open(s).link(location.origin + PAGES[readsIn(s)], more);
 // No dots: the site sends anything that looks like a file somewhere else.
-export const at = (path: string) => { const [p, q] = path.split('?'); return `/api/app/${p.replace(/^\/(api\/)?/, '').replace('.', '-')}/${q ? `?${q}` : ''}`; };
+const at = (path: string) => { const [p, q] = path.split('?'); return `/api/app/${p.replace(/^\/(api\/)?/, '').replace('.', '-')}/${q ? `?${q}` : ''}`; };
 const failed = () => { used('problem_shown', { what: 'failed' }); return T('It didn\'t work. Try again in a minute.', 'No funcionó. Probá en un minuto.', 'Не получилось. Попробуйте через минуту.'); };
 
 /** Kept as plain text by an earlier version. */

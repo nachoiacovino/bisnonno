@@ -36,7 +36,7 @@ function sidesOf(f: Family, p: Picture) {
 }
 
 /** A picture that stays locked until somebody is about to see it. */
-export function Pic({ p, className, ...rest }: { p: Picture } & ComponentProps<'img'>) {
+function Pic({ p, className, ...rest }: { p: Picture } & ComponentProps<'img'>) {
   const { open } = useTree(), [src, setSrc] = useState<string>(), [lost, setLost] = useState(false);
   const wait = useCallback((img: HTMLImageElement | null) => {
     if (!img) return;

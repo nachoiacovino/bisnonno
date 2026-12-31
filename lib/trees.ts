@@ -24,7 +24,8 @@ interface Note { id: string; at: string; data: string; by: string; own?: true }
 interface Meta { gate: string; owner: string; made: string; changed: string; notes: Note[]; pics?: string[]; loose?: string[]; young?: Record<string, number> }
 
 /** A message can't be bigger than this, so a bigger tree comes in parts: the first one in the database, and the others next to the photos. Five parts are about 250,000 people. */
-export const MAX_TREE = 4_000_000, MAX_PICS = 600, MAX_PARTS = 5;
+export const MAX_TREE = 4_000_000, MAX_PICS = 600;
+const MAX_PARTS = 5;
 /** The app and our server can be sending a new version at the same time. Neither takes away what the other has just brought. */
 const YOUNG = 15 * 60_000;
 const MAX_NOTE = 12_000, MAX_NOTES = 1000, MAX_PIC = 900_000;

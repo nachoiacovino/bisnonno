@@ -13,7 +13,7 @@ import { outside as makeOutside } from './mcp.js';
 import { online as makeOnline } from './online.js';
 import { page } from './page.js';
 import { r2 } from './r2.js';
-import { desk as makeOffice, research as makeResearch } from './research.js';
+import { desk, research as makeResearch } from './research.js';
 import { start } from './start.js';
 import { usage } from './usage.js';
 
@@ -46,36 +46,36 @@ const pictures: Store = {
   del: blobs.del,
 };
 
-let made: ReturnType<typeof makeOnline>, guard: ReturnType<typeof makeDoor>, door: ReturnType<typeof makeOutside>, counts: ReturnType<typeof usage>, post: ReturnType<typeof mail>, begin: ReturnType<typeof start>, desk: ReturnType<typeof makeAdmin>, office: ReturnType<typeof makeOffice>;
 /** scripts/try.mjs puts stand-ins here, so the real app runs on this computer without touching anything real. */
 interface Tries { secret: string; db: typeof db; blobs: typeof blobs; shared: Store; pictures: Store; google: ReturnType<typeof google>; post: ReturnType<typeof resend> }
 const tries = () => (globalThis as { bisnonnoTries?: Tries }).bisnonnoTries;
 export const stores = () => ({ shared: tries()?.shared ?? shared, pictures: tries()?.pictures ?? pictures });
-export function app() {
-  if (made) return made;
+function build() {
   const t = tries(), secret = t?.secret ?? env.APP_SECRET ?? '', real = { db: t?.db ?? db, blobs: t?.blobs ?? blobs }, s = stores();
   if (secret.length < 32) throw new Error('APP_SECRET is missing');
-  guard = makeDoor({ db: real.db, secret });
-  const grant = makeGrant({ db: real.db, door: guard, read: readJsonAt }), research = makeResearch({ db: real.db, door: guard }), web = new Web();
-  counts = usage({ id: env.OPENPANEL_CLIENT_ID, secret: env.OPENPANEL_CLIENT_SECRET, site: SITE, db: real.db, hash: guard.hash, later: waitUntil });
-  const sends = t?.post ?? resend({ key: env.RESEND_API_KEY, from: env.ASK_FROM });
-  post = mail({ db: real.db, door: guard, site: SITE, post: sends, later: waitUntil });
-  begin = start({ door: guard, site: SITE, post: sends });
-  made = makeOnline({ ...real, door: guard, grant, research, count: counts.count, google: t?.google ?? google({ id: env.GOOGLE_CLIENT_ID, secret: env.GOOGLE_CLIENT_SECRET }) });
-  desk = makeAdmin({ ...real, who: made.userOf, email: env.ADMIN_EMAIL, ours: env.ADMIN_OURS });
-  office = makeOffice({ research, allowed: desk.allowed });
-  door = makeOutside({ ...real, door: guard, grant, research, online: made, page: page({ db: real.db, trees: trees(s.shared, s.pictures) }), web, count: counts.count, later: (work: () => Promise<unknown>) => { waitUntil(work()); } });
-  return made;
+  const door = makeDoor({ db: real.db, secret }), grant = makeGrant({ db: real.db, door, read: readJsonAt }), research = makeResearch({ db: real.db, door });
+  const counter = usage({ id: env.OPENPANEL_CLIENT_ID, secret: env.OPENPANEL_CLIENT_SECRET, site: SITE, db: real.db, hash: door.hash, later: waitUntil }), { count } = counter;
+  const post = t?.post ?? resend({ key: env.RESEND_API_KEY, from: env.ASK_FROM });
+  const app = makeOnline({ ...real, door, grant, research, count, google: t?.google ?? google({ id: env.GOOGLE_CLIENT_ID, secret: env.GOOGLE_CLIENT_SECRET }) });
+  const admin = makeAdmin({ ...real, who: app.userOf, email: env.ADMIN_EMAIL, ours: env.ADMIN_OURS });
+  return {
+    app, counter, admin, researchDesk: desk({ research, allowed: admin.allowed }), starter: start({ door, site: SITE, post }),
+    mailer: mail({ db: real.db, door, site: SITE, post, later: waitUntil }),
+    outside: makeOutside({ ...real, door, grant, research, online: app, page: page({ db: real.db, trees: trees(s.shared, s.pictures) }), web: new Web(), count, later: (work: () => Promise<unknown>) => { waitUntil(work()); } }),
+  };
 }
+let made: ReturnType<typeof build> | undefined;
+const all = () => (made ??= build());
+export const app = () => all().app;
 /** What gets counted, and nothing else. */
-export const counter = () => { app(); return counts; };
+export const counter = () => all().counter;
 /** Emails to whoever keeps a tree. */
-export const mailer = () => { app(); return post; };
+export const mailer = () => all().mailer;
 /** The link to start, by email. */
-export const starter = () => { app(); return begin; };
-/** The page only for whoever runs the website. null when nobody was chosen, and then nothing else is even looked at. */
-export const admin = () => { if (!env.ADMIN_EMAIL) return null; app(); return desk; };
-/** The one thing that page can change: whether we may add to somebody's tree. */
-export const researchDesk = () => { if (!env.ADMIN_EMAIL) return null; app(); return office; };
+export const starter = () => all().starter;
 /** Agents from outside. */
-export const outside = () => { app(); return door; };
+export const outside = () => all().outside;
+/** The page only for whoever runs the website. null when nobody was chosen, and then nothing else is even looked at. */
+export const admin = () => (env.ADMIN_EMAIL ? all().admin : null);
+/** The one thing that page can change: whether we may add to somebody's tree. */
+export const researchDesk = () => (env.ADMIN_EMAIL ? all().researchDesk : null);

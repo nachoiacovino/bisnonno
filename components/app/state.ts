@@ -13,12 +13,12 @@ import { lang as chosen, online as onlineWords, t as words } from '@/lib/words.j
 
 export interface Message { role: 'user' | 'assistant'; text: string; pages?: string[] }
 export interface Looked { type: 'search' | 'second'; place?: string; record?: string; years?: string; target?: string; read?: string; result: string; control?: string; child?: string; parent?: string; saw?: unknown; says?: string }
-export interface Account { mode?: 'plan' | 'key' | null; email?: string; planRefused?: boolean; welcomed?: boolean; model?: string; counted?: boolean; mailed?: boolean; research?: Research }
+interface Account { mode?: 'plan' | 'key' | null; email?: string; planRefused?: boolean; welcomed?: boolean; model?: string; counted?: boolean; mailed?: boolean; research?: Research }
 /** Whether we may add to their tree (lib/server/research.js). ours: we turned it on or off. news: we turned it on and they don't know yet. last: when we last went in. */
 export interface Research { on: boolean; ours?: boolean; why?: string; at?: string; news?: { why: string; at: string }; last?: string }
 /** The family's link, as the account keeps it. */
 export interface FamilyLink { id: string; key: string; owner: string; title: string; /** The app's, when they made it. */ lang?: string; /** What the link opens in. */ reads?: string; pics?: Record<string, string>; version?: number; whole?: boolean }
-export interface Kept { demo?: boolean; folder?: string; account: Account; busy: boolean; family: Family; chat: Message[]; log: Looked[]; share?: FamilyLink | null; version?: number; agents?: number }
+interface Kept { demo?: boolean; folder?: string; account: Account; busy: boolean; family: Family; chat: Message[]; log: Looked[]; share?: FamilyLink | null; version?: number; agents?: number }
 /** chat: the conversation on this computer, and the person's own agent on the website. family: what the family wrote, which opens from the top. */
 export type Tab = 'chat' | 'tree' | 'relatives' | 'map' | 'pictures' | 'stories' | 'todo' | 'family';
 export type Code = Error & { code?: string };
@@ -61,7 +61,7 @@ export const kept = () => { const { s } = get(); if (!s) throw new Error('Not lo
 export const read = once((family: Family) => inTongue(family as never, lang) as Family);
 
 const narrow = '(max-width: 800px)';
-export const isPhone = () => matchMedia(narrow).matches;
+const isPhone = () => matchMedia(narrow).matches;
 export const phone = { subscribe: (f: () => void) => { const m = matchMedia(narrow); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, get: isPhone };
 /** On a phone there's room for one thing at a time, so the chat is one more tab. On a bigger screen it's always there. The website has no chat: that tab is about the person's own agent. */
 export const chatIsTab = (small: boolean) => small || host.online;
@@ -81,7 +81,7 @@ export async function api<V = Record<string, unknown>>(path: string, body?: unkn
 }
 /** The answer as it comes, for files. */
 export async function answered(path: string) { const r = await ask(host.at(path)); if (!r.ok) throw new Error(String(r.status)); return r; }
-export function trouble(e: unknown) {
+function trouble(e: unknown) {
   const { code = '', message } = e as Code;
   used('problem_shown', { what: PROBLEMS.includes(code) ? code : 'another' });
   set({ waiting: false });

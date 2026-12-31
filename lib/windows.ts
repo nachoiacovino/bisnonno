@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { createStore } from './store';
 
 /** The windows over the page, the last one on top. */
-export interface Open { id: number; body: (close: () => void) => ReactNode; label?: string; onClose?: () => void;
+interface Open { id: number; body: (close: () => void) => ReactNode; label?: string; onClose?: () => void;
   /** Opens with nothing chosen, when the first thing in it shouldn't be pressed by accident. */
   calm?: boolean }
 export const windows = createStore<{ all: Open[] }>({ all: [] });

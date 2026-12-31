@@ -24,7 +24,7 @@ export const papersOf = (family: Family, p: Person) => union(p.sources, ...famil
 const Quoted = ({ children, className }: { children: ReactNode; className?: string }) => <span className={cn('text-[0.86rem] text-soft italic', className)}>{children}</span>;
 
 /** What a date or an event stands on, right next to it: the source's name, or that there isn't one. */
-export function Proof({ e, p, block = false }: { e?: Happening; p: Person; block?: boolean }) {
+function Proof({ e, p, block = false }: { e?: Happening; p: Person; block?: boolean }) {
   const { family, title } = useTree(), on = p.living ? undefined : standing(e, p, family.sources);
   if (on === undefined || on === 'person') return null;
   if (on === null || on === 'file') return <Badge variant="none">{on ? T('Not checked', 'Sin comprobar', 'Не проверено', 'Não conferido', 'Nicht geprüft') : T('No source yet', 'Todavía sin fuente', 'Пока без источника', 'Ainda sem fonte', 'Noch keine Quelle')}</Badge>;
@@ -36,7 +36,7 @@ export function From({ sources: ids, title }: { sources?: string[]; title: (s: S
   return <p className="mt-3"><Quoted>{best(ids, family.sources) ? `${T('From', 'De', 'Источник', 'De', 'Aus')}: ${(ids ?? []).map((id) => family.sources[id]).filter(Boolean).map(title).join(' · ')}` : T('No source yet', 'Todavía sin fuente', 'Пока без источника', 'Ainda sem fonte', 'Noch keine Quelle')}</Quoted></p>;
 }
 
-export function Fact({ label, e, p }: { label: string; e?: Happening; p: Person }) {
+function Fact({ label, e, p }: { label: string; e?: Happening; p: Person }) {
   if (!e?.date && !e?.place) return null;
   return <p className="mb-1"><b className="font-semibold">{label}</b> {[when(e.date, lang), e.place].filter(Boolean).join(', ')} <Proof e={e} p={p} block /></p>;
 }
@@ -80,7 +80,7 @@ export function Doubts({ p }: { p: Person }) {
   return all.length > 0 && <div role="note" className="my-3 border-l-[3px] border-stamp py-0.5 pl-3"><b className="font-semibold">{T('Something doesn\'t fit here', 'Acá hay algo que no cierra', 'Здесь что-то не сходится', 'Há algo que não bate aqui', 'Hier passt etwas nicht')}</b>{all.map((x) => <p key={x} className="mt-0.5">{plain(x, lang)}</p>)}</div>;
 }
 
-export const PlaceName = ({ e }: { e: Happening }) => { const { family, place } = useTree(); return e.at && place && family.places?.[e.at] ? <Button variant="plain" size="sm" className="decoration-soft decoration-dotted underline-offset-4" onClick={() => place(e.at ?? '')}>{e.place}</Button> : e.place; };
+const PlaceName = ({ e }: { e: Happening }) => { const { family, place } = useTree(); return e.at && place && family.places?.[e.at] ? <Button variant="plain" size="sm" className="decoration-soft decoration-dotted underline-offset-4" onClick={() => place(e.at ?? '')}>{e.place}</Button> : e.place; };
 /** What happened to somebody, in order. after: what else to say about each one. */
 export function Life({ p, after }: { p: Person; after?: (e: Happening) => ReactNode }) {
   return !!p.life?.length && (

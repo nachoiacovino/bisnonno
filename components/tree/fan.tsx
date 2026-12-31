@@ -8,7 +8,7 @@ import type { Family, Link } from '@/lib/types';
 export interface Zoomable { zoom: (k: number) => void; whole: () => void }
 type Drawing = SVGSVGElement & Zoomable;
 
-export type FanWords = Record<'tree' | 'proven' | 'family' | 'probable' | 'lead', string>;
+type FanWords = Record<'tree' | 'proven' | 'family' | 'probable' | 'lead', string>;
 
 /** The tree as a half circle. lib/fan.js draws it, and choosing somebody only changes that seat: a big tree has thousands. */
 export function Fan({ family, picked, words, grade, onPick, ref, className }: { family: Family; picked: string | null; words: FanWords; grade?: (l: Link) => string; onPick: (id: string) => void; ref?: Ref<Zoomable>; className?: string }) {

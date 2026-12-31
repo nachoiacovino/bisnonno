@@ -24,7 +24,7 @@ export const dated = once((f: Family) => Object.values(f.people).some((p) => !p.
 const label = (c: number) => (c < 0 ? T(`${-c} BC and after`, `${-c} a. C. y después`, `${-c} до н. э. и позже`, `${-c} a.C. e depois`, `${-c} v. Chr. und danach`) : T(`${c}s`, `Años ${c}`, `${c}-е годы`, `Anos ${c}`, `${c}er`));
 
 /** Everything with a date, in order. It starts with the direct line: with everybody it's a lot. how: what somebody is to whoever is looking. */
-export function Timeline({ how }: { how?: (p: Person) => ReactNode }) {
+function Timeline({ how }: { how?: (p: Person) => ReactNode }) {
   const { family, see } = useTree(), [everybody, setEverybody] = useState(false), all = everybody ? everybodyIn(family) : lineIn(family), { side } = travelsOf(family);
   const centuries = Map.groupBy(all, (x) => Math.floor((yearOf(x.event) ?? 0) / 100) * 100);
   return (

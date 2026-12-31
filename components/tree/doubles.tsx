@@ -20,7 +20,7 @@ import { Finder, Partly, Small, span } from './bits';
 import { useTree } from './context';
 
 /** How two people become one here. Each fails with something to show. */
-export interface Joiner {
+interface Joiner {
   /** Gives back how to undo it, when it can be undone. */
   merge: (keep: string, drop: string) => Promise<(() => Promise<void>) | undefined>;
   apart: (a: string, b: string) => Promise<void>;

@@ -10,7 +10,7 @@ export function createStore<S extends object>(first: S) {
     subscribe(f: () => void) { ears.add(f); return () => { ears.delete(f); }; },
   };
 }
-export type Store<S extends object> = ReturnType<typeof createStore<S>>;
+type Store<S extends object> = ReturnType<typeof createStore<S>>;
 /** pick has to give back something kept, not something made on the spot, or the screen never rests. */
 export const useStore = <S extends object, V>(store: Store<S>, pick: (s: S) => V): V => useSyncExternalStore(store.subscribe, () => pick(store.get()), () => pick(store.get()));
 

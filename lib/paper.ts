@@ -6,7 +6,7 @@ import { ancestors, day, lang, T } from './say';
 import type { Family, Happening, Link, Person } from './types';
 
 /** Millimetres, lying down. */
-export const PAPERS = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], Letter: [279.4, 215.9], Tabloid: [431.8, 279.4] } as const;
+const PAPERS = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], Letter: [279.4, 215.9], Tabloid: [431.8, 279.4] } as const;
 export type Size = keyof typeof PAPERS;
 const EDGE = 10, REST = 26, PX = 96 / 25.4;
 /** Printed letters can be smaller than the ones on a screen, so it's laid out bigger than the paper and shrinks. */

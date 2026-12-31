@@ -13,7 +13,7 @@ import type { Family, Grade, Person } from '@/lib/types';
 import { yearText } from '@/lib/years.js';
 import type { Zoomable } from './fan';
 
-export interface Seat { id: string | null; of?: string; g: number; slot: number; link?: import('@/lib/types').Link }
+interface Seat { id: string | null; of?: string; g: number; slot: number; link?: import('@/lib/types').Link }
 /** Who sits where in the drawing. */
 export const seatsOf = once((f: Family) => place(f as never) as Seat[]);
 

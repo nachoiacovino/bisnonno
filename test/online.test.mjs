@@ -83,7 +83,7 @@ test('the page hears what an agent did, and everybody has their own pages', asyn
   const after = await live();
   assert.equal(after.agents, 1);
   assert.ok(after.version > before.version);
-  const { page } = (await ana.post('page', { file: PNG })).body, at = `pages/${page.replace('.', '-')}`;
+  const [page] = (await ana.post('pages', { files: [PNG] })).body.pages, at = `pages/${page.replace('.', '-')}`;
   assert.equal((await ana.get(at)).raw.subarray(1, 4).toString(), 'PNG');
   assert.equal((await bea.get(at)).status, 404);
   assert.deepEqual((await bea.state()).family.people, {});
@@ -119,7 +119,7 @@ test('bringing a tree, photos and history', async (t) => {
 
 test('deleting an account leaves nothing', async (t) => {
   const w = await start(t), ana = await w.person('ana@example.com'), bea = await w.person('bea@example.com');
-  for (const p of [ana, bea]) await p.post('page', { file: PNG });
+  for (const p of [ana, bea]) await p.post('pages', { files: [PNG] });
   const file = Buffer.from('0 HEAD\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Rosa /Prova/\n0 TRLR\n').toString('base64');
   for (const replace of [false, true]) assert.equal((await ana.post('import', { file, name: 'a.ged', replace })).status, 200);
   await ana.post('share', { share: { id: 'i', key: 'k', owner: 'o', title: 't', version: 1, pics: { 'g1.png': 'x' } } });
@@ -138,7 +138,7 @@ test('deleting an account leaves nothing', async (t) => {
 
 test('two people become one, and back; and the download brings its photos', async (t) => {
   const w = await start(t), ana = await w.person('ana@example.com'), ged = '0 HEAD\n1 CHAR UTF-8\n0 @A@ INDI\n1 NAME Ada /Prova/\n1 BIRT\n2 DATE 1880\n1 OBJE\n2 FILE ada.png\n2 _PRIM Y\n0 @B@ INDI\n1 NAME Ada /Prova/\n1 BIRT\n2 DATE 1880\n1 DEAT\n2 DATE 1950\n0 TRLR';
-  const { page } = (await ana.post('page', { file: PNG })).body;
+  const [page] = (await ana.post('pages', { files: [PNG] })).body.pages;
   assert.equal((await ana.post('import', { file: Buffer.from(ged).toString('base64'), name: 'x.ged', pages: { 'ada.png': page } })).body.twinCount, 1);
   const [a, b] = Object.values((await ana.state()).family.people);
   assert.equal(a.photo, page, 'the main photo is the face');

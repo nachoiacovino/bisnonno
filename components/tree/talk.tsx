@@ -80,7 +80,7 @@ const THING = () => ({ picture: T('About the picture', 'Sobre la imagen', 'Об 
 /** What it's called now, in the reader's language. Whoever wrote may have read it in another one. */
 const called = (family: Family, on: NonNullable<Note['on']>) => (on.what === 'question' ? family.questions : on.what === 'story' ? family.stories : undefined)?.find((x) => x.id && x.id === on.id)?.title ?? on.title;
 /** One conversation. named: says what it's about, where it isn't plain to see. */
-export function Conversation({ t, by, named = false }: { t: Thread; by: Speaker; named?: boolean }) {
+function Conversation({ t, by, named = false }: { t: Thread; by: Speaker; named?: boolean }) {
   const { family, see } = useTree(), [open, setOpen] = useState(false), [all, setAll] = useState(t.answers.length <= 6), p = whoIs(family, t.first.person), { on } = t.first;
   return (
     <article className="border-t py-3 [overflow-wrap:anywhere]">
