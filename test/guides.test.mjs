@@ -15,7 +15,8 @@ test('the guides say who wrote them, and no link goes to a file that didn\'t com
 test('an agent finds a guide', async (t) => {
   const w = await world(); t.after(w.close);
   const a = await (await w.person('ana@example.com')).agent({ can: [] }), all = await a.see('research_guide');
-  assert.ok(all.topics.some((x) => x.topic === 'handwriting') && all.topics.length > 20);
+  assert.ok(all.topics.some((x) => x.topic === 'handwriting') && all.topics.some((x) => x.topic === 'open-archives') && all.topics.length > 20);
+  assert.match(String(await a.use('research_guide', { topic: 'open-archives' })), /loc-sanborn-maps.*compdataservices@ask\.loc\.gov/s);
   assert.match(String(await a.use('research_guide', { topic: 'Poland' })), /Stas Kulesh.*MIT/);
   assert.match(String(await a.use('research_guide', { topic: 'interview' })), /one to three short questions/);
   await assert.rejects(a.use('research_guide', { topic: 'the moon' }), /There are: interview/);

@@ -127,5 +127,6 @@ Pull requests are welcome. bisnonno.com runs from this repo: what gets merged in
 [MIT](LICENSE). Some parts are by others:
 
 - The guides in `guides/world/` are by [Stas Kulesh](https://github.com/sliday/genealogy-research), also MIT.
+- `guides/open-archives.md` and the inline handwriting-uncertainty checks adapt ideas from [Ethical Genealogy Agent Kit](https://github.com/starl3xx/ethical-genealogy-agent-kit) by starl3xx, also MIT.
 - The fonts, Old Standard TT and Source Serif 4, are under the SIL Open Font License.
 - The outlines of the map are from [Natural Earth](https://www.naturalearthdata.com), in the public domain.

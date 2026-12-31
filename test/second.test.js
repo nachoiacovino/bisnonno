@@ -9,9 +9,9 @@ const rosa = { name: 'Rosa Prova', birth: { date: '1881-03-12' } }, antonio = { 
 const birth = (p, date = '1881-03-12') => [{ type: 'birth', date, people: [{ name: 'Rosa Prova', part: 'child', ...p }] }];
 
 test('the same name in old handwriting, and different ones', () => {
-  for (const [a, b, usual] of [['Rosa Prova', 'Prova Rosa'], ['Rosa Prova', 'Rosa Maria Prova'], ['Antonio Prova', 'Antonio'], ['Antonio Prova', 'Antonius Prova'], ['Vincenzo di Prova', 'Vincenzio Prova'], ['María Pérez', 'Maria Perez'], ['Giuseppe Prova', 'Josephus Prova', 'Giuseppe Prova'], ['Antonio Prova', 'Ant[?] Prova']]) assert.equal(sameName(a, b, usual), true, `${a} / ${b}`);
+  for (const [a, b, usual] of [['Rosa Prova', 'Prova Rosa'], ['Rosa Prova', 'Rosa Maria Prova'], ['Antonio Prova', 'Antonio'], ['Antonio Prova', 'Antonius Prova'], ['Vincenzo di Prova', 'Vincenzio Prova'], ['María Pérez', 'Maria Perez'], ['Giuseppe Prova', 'Josephus Prova', 'Giuseppe Prova'], ['Antonio Prova', 'Ant[?] Prova'], ['Antonio Prova', '[?Antonio] Prova']]) assert.equal(sameName(a, b, usual), true, `${a} / ${b}`);
   for (const [a, b] of [['Antonio Prova', 'Giuseppe Prova'], ['Antonio Prova', 'Domenico'], ['Maria Prova', 'Maria Bianchi']]) assert.equal(sameName(a, b), false, `${a} / ${b}`);
-  for (const b of ['[?]', '', undefined]) assert.equal(sameName('Antonio Prova', b), null);
+  for (const b of ['[?]', '[?Kampen]', '[Miller|Muller]', '[illegible]', '', undefined]) assert.equal(sameName('Antonio Prova', b), null);
 });
 
 test('one page against what we claim', () => {
