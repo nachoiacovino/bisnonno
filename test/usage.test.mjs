@@ -66,6 +66,7 @@ test('a page can only say what is on the list', async (t) => {
 
 test('every answer is one of a few fixed words', () => {
   for (const [name, { pages, ...answers }] of Object.entries(EVENTS)) for (const [k, list] of Object.entries(answers)) { assert.ok(Array.isArray(list) && list.length && list.every((x) => typeof x === 'string' && x.length < 30), `${name} ${k}`); assert.equal(allowed(name, { [k]: 'Rosa' }), null); }
+  assert.deepEqual([allowed('door_opened'), allowed('door_opened', { email: 'ana@example.com' })], [{}, null]);
   assert.deepEqual([agentOf('claude-code'), agentOf('Rosa\'s robot'), agentOf(undefined)], ['Claude', 'another', 'another']);
   assert.deepEqual(['FTM Family Tree Maker for Windows', 'MYHERITAGE MyHeritage Family Tree Builder', 'Geni.com', 'Rosa Prova', ' '].map(programOf), ['Family Tree Maker', 'MyHeritage', 'Geni', 'another', 'none']);
 });

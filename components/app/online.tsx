@@ -138,7 +138,7 @@ async function sync() {
 const host: Host = {
   online: true, at,
   did(path) { if (/\/(check|task|root|photo|undo|merge|apart)$/.test(path)) void heard({ type: 'account' }); },
-  failed(e) { if (e.code !== 'enter') return false; countAs('door'); ours.set({ door: true }); return true; },
+  failed(e) { if (e.code !== 'enter') return false; if (!ours.get().door) { countAs('door'); used('door_opened'); } ours.set({ door: true }); return true; },
   changed() {
     const s = kept();
     // A tree shared in another language says what its family speaks, until somebody chooses.
