@@ -11,7 +11,7 @@ import { Input, Textarea } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { typed } from '@/lib/browser';
 import { relation } from '@/lib/kin.js';
-import { whoIs } from '@/lib/people';
+import { keyOf, whoIs } from '@/lib/people';
 import { day, lang, T } from '@/lib/say';
 import { sameThing, type Thread, threads } from '@/lib/talk.js';
 import type { Family, NewNote, Note, Person } from '@/lib/types';
@@ -58,7 +58,7 @@ export function TalkForm({ by, about, on, to, label, hint, fix = false, onSent }
     if (!name || (!text && !settle)) return;
     setBusy(true); setError('');
     const is = settle ? 'done' : fix && new FormData(form).get('fix') ? 'fix' : undefined;
-    try { await by.write({ name, text, person: about ?? null, ...(on && { on }), ...(to && { to }), ...(is && { is }), ...(by.me && !other && { who: by.me.ref ?? by.me.id }) }); form.reset(); setOther(false); onSent?.(); } catch (e) { setError(by.say(e)); }
+    try { await by.write({ name, text, person: about ?? null, ...(on && { on }), ...(to && { to }), ...(is && { is }), ...(by.me && !other && { who: keyOf(by.me) }) }); form.reset(); setOther(false); onSent?.(); } catch (e) { setError(by.say(e)); }
     setBusy(false);
   };
   return (
@@ -99,7 +99,7 @@ export function TalkAbout({ notes, by, p, on, open = false }: { notes: Note[]; b
   return (
     <>
       {list.map((t) => <Conversation key={t.id} t={t} by={by} />)}
-      {write ? <TalkForm by={by} about={p ? p.ref ?? p.id : null} on={on} fix={!asked} label={p ? T('Do you know something about them?', '¿Sabés algo de esta persona?', 'Знаете что-нибудь об этом человеке?', 'Você sabe algo sobre esta pessoa?', 'Weißt du etwas über diese Person?') : T('What do you know about this?', '¿Qué sabés de esto?', 'Что вы об этом знаете?', 'O que você sabe sobre isto?', 'Was weißt du darüber?')} hint={asked ? T('Even a little helps: a name, a town, who told you…', 'Aunque sea poco, sirve: un nombre, un pueblo, quién te lo contó…', 'Пригодится даже мелочь: имя, город, кто рассказал…', 'Mesmo pouco ajuda: um nome, uma cidade, quem contou…', 'Auch wenig hilft: ein Name, ein Ort, wer es erzählt hat…') : T('A story, a date, a mistake…', 'Una historia, una fecha, un error…', 'История, дата, ошибка…', 'Uma história, uma data, um erro…', 'Eine Geschichte, ein Datum, ein Fehler…')} onSent={() => setWrite(open)} /> : <p className="mt-3">{asked && !by.keeps ? <Button variant="line" data-press="answer question" onClick={() => setWrite(true)}>{T('I know something', 'Yo sé algo', 'Я что-то знаю', 'Eu sei algo', 'Ich weiß etwas')}</Button> : <Button variant="line" size="sm" className="px-3 py-1.5" onClick={() => setWrite(true)}>{T('Comment', 'Comentar', 'Комментировать', 'Comentar', 'Kommentieren')}</Button>}</p>}
+      {write ? <TalkForm by={by} about={p ? keyOf(p) : null} on={on} fix={!asked} label={p ? T('Do you know something about them?', '¿Sabés algo de esta persona?', 'Знаете что-нибудь об этом человеке?', 'Você sabe algo sobre esta pessoa?', 'Weißt du etwas über diese Person?') : T('What do you know about this?', '¿Qué sabés de esto?', 'Что вы об этом знаете?', 'O que você sabe sobre isto?', 'Was weißt du darüber?')} hint={asked ? T('Even a little helps: a name, a town, who told you…', 'Aunque sea poco, sirve: un nombre, un pueblo, quién te lo contó…', 'Пригодится даже мелочь: имя, город, кто рассказал…', 'Mesmo pouco ajuda: um nome, uma cidade, quem contou…', 'Auch wenig hilft: ein Name, ein Ort, wer es erzählt hat…') : T('A story, a date, a mistake…', 'Una historia, una fecha, un error…', 'История, дата, ошибка…', 'Uma história, uma data, um erro…', 'Eine Geschichte, ein Datum, ein Fehler…')} onSent={() => setWrite(open)} /> : <p className="mt-3">{asked && !by.keeps ? <Button variant="line" data-press="answer question" onClick={() => setWrite(true)}>{T('I know something', 'Yo sé algo', 'Я что-то знаю', 'Eu sei algo', 'Ich weiß etwas')}</Button> : <Button variant="line" size="sm" className="px-3 py-1.5" onClick={() => setWrite(true)}>{T('Comment', 'Comentar', 'Комментировать', 'Comentar', 'Kommentieren')}</Button>}</p>}
     </>
   );
 }
