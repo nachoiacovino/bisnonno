@@ -14,7 +14,7 @@ import { ready } from './parts';
 import type { Family, Lang, NewNote, Note, Person, Picture, Report } from '@/lib/types';
 import { type Did, leave, taken, waiting, type Waiting, type Why } from '@/lib/waiting';
 
-export type View = 'tree' | 'people' | 'cousins' | 'map' | 'time' | 'pictures' | 'stories';
+export type View = 'check' | 'tree' | 'people' | 'cousins' | 'map' | 'time' | 'pictures' | 'stories';
 type Files = Map<string, Uint8Array<ArrayBuffer>>;
 interface Known { id: string; key: string; owner?: string; title: string }
 /** Who came in on this browser, and how many people the tree in their account has. */
@@ -96,6 +96,8 @@ export function go(to: { view?: View; side?: string | null }) {
   set({ ...here(), look: null, ...to });
   history.pushState(here(), '');
 }
+/** Where a page opens when it isn't on the tree. It's the same step of the history, so going back leaves the tree. */
+export const land = (view: View) => { set({ view }); history.replaceState(here(), ''); };
 export const see = (id: string) => go({ side: id });
 export function look(list: Picture[], i: number) {
   history.pushState({ ...here(), look: family().pictures?.indexOf(list[i]) }, '');
@@ -150,10 +152,11 @@ export async function load(file: File, again = false): Promise<{ report: Report 
   }
 }
 export const begin = (id: string) => set({ root: id });
-/** stay: the page is only about this family, so it's where its history begins. */
-export async function tryIt(stay = false) {
-  const { family: data, notes, pages } = await ready.sample(lang);
-  for (const l of data.links) if (l.grade !== 'lead') l.said = l.grade;
+/** stay: the page is only about this family, so it's where its history begins. spoiled: with some mistakes, for the page that finds them. */
+export async function tryIt(stay = false, spoiled = false) {
+  const { family: whole, notes, pages } = await ready.sample(lang);
+  for (const l of whole.links) if (l.grade !== 'lead') l.said = l.grade;
+  const data = spoiled ? ((await import('@/lib/check.js')).spoil(whole) as Family) : whole;
   freshTree(); samplePages = pages;
   set({ ...NOTHING, raw: data, root: data.root, notes, invented: true, title: T('An invented family', 'Una familia inventada', 'Вымышленная семья', 'Uma família inventada', 'Eine erfundene Familie') });
   if (stay) history.replaceState(here(), ''); else history.pushState(here(), '');

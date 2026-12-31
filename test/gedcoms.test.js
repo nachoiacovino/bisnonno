@@ -20,7 +20,7 @@ const link = (parent, sex, child, how = '') => { const { data, report } = read([
 
 test('every impossible link is caught, and says why', () => {
   for (const [parent, sex, child, why] of [
-    [['BIRT 1870'], 'M', ['BIRT 1875'], /5 years old/], [['BIRT 1900'], 'F', ['BIRT 1880'], /-20 years old/],
+    [['BIRT 1870'], 'M', ['BIRT 1875'], /5 years old/], [['BIRT 1900'], 'F', ['BIRT 1880'], /was born 20 years later/],
     [['BIRT 1800'], 'F', ['BIRT 1875'], /75 years old/], [['BIRT 1770'], 'M', ['BIRT 1880'], /110 years old/],
     [['DEAT 1870'], 'M', ['BIRT 1875'], /died in 1870/], [['DEAT 1870'], 'F', ['BIRT 1871'], /died in 1870/],
     [['BIRT AFT 1870'], 'M', ['BIRT BEF 1875'], /years old/], [['BIRT 100 B.C.'], 'M', ['BIRT 1500'], /1600 years old/],

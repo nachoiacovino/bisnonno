@@ -29,25 +29,26 @@ import { useStore } from '@/lib/store';
 import { inside } from '@/lib/talk.js';
 import type { Family, Link, Note, Person, Picture, Source, Told } from '@/lib/types';
 import { openWindow } from '@/lib/windows';
+import { Check } from './check';
 import { TakeOutThis } from './found';
 import { shareNow, Sharing, Suggest } from './share';
 import * as tree from './state';
 
 const words = () => ({ tree: T('Tree', 'Árbol', 'Древо', 'Árvore', 'Stammbaum'), proven: GRADES('proven'), family: GRADES('family'), probable: GRADES('probable'), lead: GRADES('lead') });
-const TABS = (): [tree.View, string][] => [['tree', T('Tree', 'Árbol', 'Древо', 'Árvore', 'Stammbaum')], ['people', T('People', 'Personas', 'Люди', 'Pessoas', 'Personen')], ['cousins', T('Relatives', 'Parientes', 'Родня', 'Parentes', 'Verwandte')], ['map', T('Map', 'Mapa', 'Карта', 'Mapa', 'Karte')], ['time', T('Timeline', 'Tiempo', 'Время', 'Linha do tempo', 'Zeitleiste')], ['pictures', T('Photos', 'Fotos', 'Фото', 'Fotos', 'Fotos')], ['stories', T('Stories', 'Historias', 'Истории', 'Histórias', 'Geschichten')]];
+const TABS = (): [tree.View, string][] => [['check', T('Check', 'Revisar', 'Проверка', 'Conferir', 'Prüfen')], ['tree', T('Tree', 'Árbol', 'Древо', 'Árvore', 'Stammbaum')], ['people', T('People', 'Personas', 'Люди', 'Pessoas', 'Personen')], ['cousins', T('Relatives', 'Parientes', 'Родня', 'Parentes', 'Verwandte')], ['map', T('Map', 'Mapa', 'Карта', 'Mapa', 'Karte')], ['time', T('Timeline', 'Tiempo', 'Время', 'Linha do tempo', 'Zeitleiste')], ['pictures', T('Photos', 'Fotos', 'Фото', 'Fotos', 'Fotos')], ['stories', T('Stories', 'Historias', 'Истории', 'Histórias', 'Geschichten')]];
 const first = (p: Person) => p.name.split(' ')[0];
 
-/** suggest: this page tells whoever opened a file that it can be kept. The ones for printing or a table don't. */
-export function Viewer({ family, suggest }: { family: Family; suggest: boolean }) {
+/** suggest: this page tells whoever opened a file that it can be kept. The ones for printing or a table don't. check: it also has what to look at in the file. */
+export function Viewer({ family, suggest, check }: { family: Family; suggest: boolean; check: boolean }) {
   const s = useStore(tree.store, (x) => x), me = tree.meIn(s), stage = useRef<HTMLDivElement>(null);
   const eye = me?.id ?? family.root, relatedTo = useMemo(() => hasRelatives(family as never, eye), [family, eye]);
-  const full: Partial<Record<tree.View, boolean>> = { tree: true, people: true, cousins: !!family.branches || relatedTo, map: hasMap(family), time: true, pictures: albumOf(family).length > 0, stories: !!(family.stories ?? family.questions) };
+  const full: Partial<Record<tree.View, boolean>> = { check, tree: true, people: true, cousins: !!family.branches || relatedTo, map: hasMap(family), time: true, pictures: albumOf(family).length > 0, stories: !!(family.stories ?? family.questions) };
   const view = full[s.view] ? s.view : 'tree', side = s.side && (/^(all|place )/.test(s.side) || family.people[s.side]) ? s.side : null, spot = side?.startsWith('place ') ? side.slice(6) : null;
   const known = useMemo<TreeView>(() => ({ family, see: tree.see, place: hasMap(family) ? (at) => tree.go({ view: 'map', side: `place ${at}` }) : undefined, open: tree.openPicture, look: tree.look, title: (x) => plain(x.title, lang) ?? '', says: (x) => x.says }), [family]);
   // Inside a picture, going somewhere else closes it for good.
   const inLook = useMemo<TreeView>(() => ({ ...known, see: (id) => tree.leaveLook({ side: id }), place: known.place && ((at) => tree.leaveLook({ view: 'map', side: `place ${at}` })) }), [known]);
   const list = !/^(tree|map)$/.test(view), aside = side === 'all' ? <Comments key="all" /> : spot ? <PlacePanel key={spot} id={spot} close={() => tree.go({ side: null })}>{view === 'map' && <p className="mt-5"><Button variant="plain" onClick={() => tree.go({ side: null })}>{T('All the places', 'Todos los lugares', 'Все места', 'Todos os lugares', 'Alle Orte')}</Button></p>}<TalkOn on={{ what: 'place', id: spot, title: family.places?.[spot]?.name ?? '' }} /></PlacePanel> : side ? <PersonPanel key={side} p={family.people[side]} /> : view === 'map' ? <PlaceList onPick={(id) => tree.go({ side: `place ${id}` })} /> : null;
-  const screen = { tree: <TreeStage picked={side} />, people: <People />, cousins: <Cousins eye={eye} me={me} />, map: <MapStage picked={spot} onPick={(id) => tree.go({ side: `place ${id}` })} />, time: <Timeline how={me && tree.kinOf} />, pictures: <Album />, stories: <Stories /> }[view];
+  const screen = { check: <Check />, tree: <TreeStage picked={side} />, people: <People />, cousins: <Cousins eye={eye} me={me} />, map: <MapStage picked={spot} onPick={(id) => tree.go({ side: `place ${id}` })} />, time: <Timeline how={me && tree.kinOf} />, pictures: <Album />, stories: <Stories /> }[view];
   return (
     <TreeProvider value={known}>
       <Tabs value={view} onValueChange={(to) => tree.go({ view: to as tree.View, side: null })} className="group/page grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto]">

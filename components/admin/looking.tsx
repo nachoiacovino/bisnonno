@@ -30,7 +30,7 @@ export function Looking({ id, email }: { id: string; email: string }) {
   return (
     <div className="grid h-dvh grid-rows-[auto_minmax(0,1fr)]">
       <p className="flex flex-wrap gap-x-5 border-b border-ink bg-sheet px-[1.15rem] py-2 text-[0.92rem] phone:px-4"><a href="/admin/" className="underline underline-offset-[0.2em] hover:text-stamp">All accounts</a><span className="min-w-0 truncate">{email}</span><span className="text-soft">Only for looking, without the details of living people</span></p>
-      <main id="main" className="min-h-0 overflow-hidden">{family ? <Viewer family={family} suggest={false} /> : <p role="status" className="grid h-full place-items-center px-5 text-center font-heading text-2xl text-soft">{problem || 'Opening the tree…'}</p>}</main>
+      <main id="main" className="min-h-0 overflow-hidden">{family ? <Viewer family={family} suggest={false} check={false} /> : <p role="status" className="grid h-full place-items-center px-5 text-center font-heading text-2xl text-soft">{problem || 'Opening the tree…'}</p>}</main>
     </div>
   );
 }

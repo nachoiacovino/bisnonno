@@ -14,6 +14,7 @@ export const paths = {
   viewer: { en: '/gedcom-viewer/', es: '/es/visor-gedcom/' },
   print: { en: '/print-family-tree/', es: '/es/imprimir-arbol-genealogico/' },
   sheet: { en: '/gedcom-to-excel/', es: '/es/gedcom-a-excel/' },
+  check: { en: '/gedcom-checker/', es: '/es/revisar-gedcom/' },
   gedcom: { en: '/gedcom/', es: '/es/gedcom/' },
   words: { en: '/words/', es: '/es/palabras/' },
   guides: { en: '/guides/', es: '/es/guias/' },
