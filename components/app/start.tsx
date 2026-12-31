@@ -1,7 +1,7 @@
 'use client';
 
 // The first minutes on the website: bring the tree you have, or let your own AI start one with you. And then what comes next.
-import { type ComponentType, type ReactNode, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Small, Web } from '@/components/tree';
@@ -10,7 +10,7 @@ import { programPath } from '@/lib/i18n';
 import { inApp as T, lang } from '@/lib/say';
 import { useStore } from '@/lib/store';
 import { Bring } from './chat';
-import { app, t } from './state';
+import { app, t, turn } from './state';
 import { Code, Steps } from './steps';
 
 const h1 = 'text-[2.6rem] phone:text-[2.2rem]', card = 'block w-full bg-sheet px-4 py-4';
@@ -80,7 +80,7 @@ export function Start() {
 }
 
 /** What comes after the first tree. It goes away when both are done, or when they close it. */
-export function Next({ Share }: { Share: ComponentType }) {
+export function Next() {
   const agents = useStore(app, (x) => x.s?.agents ?? 0), shared = useStore(app, (x) => !!x.s?.share), [closed, setClosed] = useState(() => mem.get('next-closed', false));
   // Empty, and still there: the tree goes in the second row.
   if (closed || (agents > 0 && shared)) return <div />;
@@ -88,7 +88,7 @@ export function Next({ Share }: { Share: ComponentType }) {
     <aside aria-label={T('What comes next', 'Qué sigue', 'Что дальше')} className="flex flex-wrap items-center gap-x-1 gap-y-0 border-b bg-sheet px-[1.15rem] py-1 text-[0.95rem] phone:px-2">
       <b className="px-2 font-semibold">{T('Next:', 'Ahora:', 'Дальше:')}</b>
       {!agents && <Button variant="plain" className="px-2 py-2" data-press="next connect" onClick={() => app.set({ tab: 'chat' })}>{T('Connect your AI', 'Conectá tu IA', 'Подключите ИИ')}</Button>}
-      {!shared && <span className="[&_button]:px-2 [&_button]:underline [&_button]:underline-offset-[0.2em]"><Share /></span>}
+      {!shared && <Button variant="plain" className="px-2 py-2" data-press="family" onClick={() => turn('family')}>{t.share}</Button>}
       <Button variant="icon" size="sm" aria-label={t.close} data-press="next close" className="ml-auto" onClick={() => { mem.set('next-closed', true); setClosed(true); }}>×</Button>
     </aside>
   );

@@ -43,7 +43,7 @@ import { answered, api, app, asksAbout, bringTree, chatIsTab, go, host, joiner, 
 
 /** What only the website has. */
 export interface Extras {
-  Top: ComponentType; More: ComponentType; Family: ComponentType; Comments: ComponentType<{ p: Person }>; /** Under a question. */ Answers: Answers; Agent: ComponentType;
+  More: ComponentType; Family: ComponentType; Comments: ComponentType<{ p: Person }>; /** Under a question. */ Answers: Answers; Agent: ComponentType;
   /** In Settings: who came in, at the top, and the rest at the end. */
   Account: ComponentType; Settings: ComponentType;
   /** How many comments nobody has read. */
@@ -63,7 +63,7 @@ export function App({ extras }: { extras?: Extras }) {
     return () => { removeEventListener('paste', paste); removeEventListener('dragover', over); removeEventListener('dragleave', out); removeEventListener('drop', drop); };
   }, [], 'dom');
   const family = s && read(s.family), view = useMemo<TreeView | null>(() => family ? { family, see, place: hasMap(family) ? toMap : undefined, open: (p) => host.at(`/pages/${p.page}`), look: (list, i) => { pressed('picture'); app.set({ look: { list, i } }); }, title: (y) => plain(y.title, lang) ?? '', says: (y) => plain(y.says, lang) } : null, [family]);
-  const full: Partial<Record<Tab, boolean>> = s ? { tree: true, relatives: !!s.family.root, map: !!s.family.root && hasMap(s.family), pictures: albumOf(s.family).length > 0, stories: !!s.family.stories?.length || dated(s.family), todo: true, chat: chatIsTab(small), family: !!extras && !!s.share } : {};
+  const full: Partial<Record<Tab, boolean>> = s ? { tree: true, relatives: !!s.family.root, map: !!s.family.root && hasMap(s.family), pictures: albumOf(s.family).length > 0, stories: !!s.family.stories?.length || dated(s.family), todo: true, chat: chatIsTab(small), family: !!extras && !!(s.share ?? s.family.root) } : {};
   // Somebody who has just come in to the website has one thing to do, so there is nothing else to press.
   const fresh = !!extras && !Object.keys(s?.family.people ?? {}).length, asked = tabNow(x.tab, small), tab = fresh ? 'chat' : full[asked] ? asked : 'tree', shown = fresh ? [] : (extras ? [...ORDER, 'chat' as const] : ['chat' as const, ...ORDER]).filter((k) => full[k]);
   const seen = s ? tab : null;
@@ -99,8 +99,7 @@ function Header({ tabs, tab, extras, useFresh }: { tabs: Tab[]; tab: Tab; extras
       <TabsList aria-label="Bisnonno" className={cn('ml-auto gap-1 phone:order-2 phone:m-0 phone:w-full phone:gap-0 phone:overflow-x-auto phone:border-t phone:px-1.5 phone:[scrollbar-width:none]', !tabs.length && 'phone:hidden')}>
         {tabs.map((k) => <TabsTrigger key={k} value={k} onClick={() => { if (k === tab) turn(k); }} className={cn('py-2 phone:px-1.5 data-selected:shadow-[inset_0_-2px_var(--ink)] phone:min-h-11 phone:flex-[1_0_auto] phone:py-0 phone:text-[0.95rem]')}>{k === 'relatives' ? T('Relatives', 'Parientes', 'Родня') : k === 'stories' ? tellingNames()[stories ? 'stories' : 'time'] : (t as Record<string, string>)[k]}{k === 'chat' && live && tab !== 'chat' && <Badge label={t.thinking}>…</Badge>}{many(k) > 0 && <Badge>{many(k)}</Badge>}</TabsTrigger>)}
       </TabsList>
-      {extras && shared && <Button variant="nav" data-press="comments" aria-current={tab === 'family' ? 'page' : undefined} className="aria-[current]:text-stamp" onClick={() => turn('family')}>{t.family}{fresh > 0 && <Badge>{fresh}</Badge>}</Button>}
-      {extras && <extras.Top />}
+      {extras && (shared || !!family.root) && <Button variant="nav" data-press="family" aria-current={tab === 'family' ? 'page' : undefined} className="aria-[current]:text-stamp" onClick={() => turn('family')}>{shared ? t.family : T('Invite family', 'Invitar familia', 'Позвать семью')}{fresh > 0 && <Badge>{fresh}</Badge>}</Button>}
       <Button variant="nav" data-press="settings" className="phone:mr-2" onClick={() => openWindow((close) => <Settings close={close} extras={extras} />, { calm: true })}>{t.settings}</Button>
     </header>
   );
@@ -116,7 +115,7 @@ function Work({ tab, extras }: { tab: Tab; extras?: Extras }) {
       <aside key={spot} ref={spot ? focus : undefined} tabIndex={-1} onKeyDown={(e) => { if (e.key === 'Escape' && spot) toMap(null); }} className={cn(panel, 'relative phone:border-t phone:border-l-0 phone:border-ink')}>{spot ? <PlacePanel id={spot} close={() => toMap(null)} /> : <PlaceList onPick={toMap} />}</aside>
     </section>
   );
-  if (tab === 'tree' && family.root && extras) return <div className="flex min-h-0 min-w-0 flex-col"><Next Share={extras.Top} /><TreeStage p={picked ? family.people[picked] : undefined} extras={extras} /></div>;
+  if (tab === 'tree' && family.root && extras) return <div className="flex min-h-0 min-w-0 flex-col"><Next /><TreeStage p={picked ? family.people[picked] : undefined} extras={extras} /></div>;
   if (tab === 'tree') return family.root ? <TreeStage p={picked ? family.people[picked] : undefined} extras={extras} /> : <section className="grid place-content-center p-8 text-center text-soft"><h2 className="mb-2.5 text-[1.9rem] text-ink">{t.empty}</h2><p>{t.emptyText}</p></section>;
   const p = picked ? family.people[picked] : undefined;
   if (tab === 'relatives') return (
@@ -163,7 +162,7 @@ function Todo({ extras }: { extras?: Extras }) {
       {now.map((x) => <Request key={x.id} x={x} />)}
       {!now.length && !links.length && !twice && !family.questions?.length && <p>{t.todoEmpty}</p>}
       <Doubles how={joiner} className={cn((now.length > 0 || links.length > 0) && 'mt-8')} />
-      {!!family.questions?.length && <section className="mt-10 first-of-type:mt-0"><h2 className="text-[1.6rem]">{T('To ask the family', 'Para preguntarle a la familia', 'Что спросить у семьи')}</h2>{extras && <Small className="mt-1">{shared ? T('They see these on their link, in "Questions", and can answer there. Their answers show up here.', 'Las ven en su enlace, en "Preguntas", y pueden responder ahí. Lo que respondan aparece acá.', 'Родные видят их по ссылке, в разделе «Вопросы», и могут там ответить. Ответы появятся здесь.') : T('Share the tree and your family can answer these.', 'Compartí el árbol y tu familia puede responderlas.', 'Поделитесь древом, и семья сможет ответить.')}</Small>}<div className="mt-4"><Questions Answers={extras?.Answers} /></div></section>}
+      {!!family.questions?.length && <section className="mt-10 first-of-type:mt-0"><h2 className="text-[1.6rem]">{T('To ask the family', 'Para preguntarle a la familia', 'Что спросить у семьи')}</h2>{extras && <Small className="mt-1">{shared ? T('They see these on their link, in "Questions", and can answer there. Their answers show up here.', 'Las ven en su enlace, en "Preguntas", y pueden responder ahí. Lo que respondan aparece acá.', 'Родные видят их по ссылке, в разделе «Вопросы», и могут там ответить. Ответы появятся здесь.') : <>{T('Your family can answer these.', 'Tu familia puede responderlas.', 'Семья может на них ответить.')} <Button variant="plain" size="sm" data-press="family" onClick={() => turn('family')}>{t.share}</Button></>}</Small>}<div className="mt-4"><Questions Answers={extras?.Answers} /></div></section>}
       {out.length > 0 && <section className="mt-10"><h2 className="mb-4 text-[1.6rem]">{T('Waiting for an answer', 'Esperando respuesta', 'Ждём ответа')}</h2>{out.map((x) => <Request key={x.id} x={x} />)}</section>}
       {past.length > 0 && <Collapsible className="mt-10 border-t pt-3"><CollapsibleTrigger className="py-1 text-soft">{T('Already done', 'Ya hecho', 'Уже сделано')} ({past.length})</CollapsibleTrigger><CollapsibleContent><div className="mt-3">{past.map((x) => <Request key={x.id} x={x} />)}</div></CollapsibleContent></Collapsible>}
       {!extras && <Searches />}

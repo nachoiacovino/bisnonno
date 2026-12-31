@@ -51,13 +51,18 @@ function Buttons({ x, ready }: { x: Task; ready: boolean }) {
   );
 }
 
+/** What to do goes first. When there is a lot more to know, it stays folded. */
+function Details({ text }: { text: string }) {
+  const [what, ...more] = text.split(/\n{2,}/), rest = more.map((p, i) => <p key={i} className="mb-3 whitespace-pre-line"><Rich text={p} /></p>);
+  return <><p className="mb-3 whitespace-pre-line"><Rich text={what} /></p>{more.join('').length > 300 ? <Collapsible className="mb-3"><CollapsibleTrigger data-press="about a task" className="py-1 text-soft">{T('Where to look, and what we know', 'Dónde mirar, y qué sabemos', 'Где искать и что уже известно')}</CollapsibleTrigger><CollapsibleContent><div className="mt-2">{rest}</div></CollapsibleContent></Collapsible> : rest}</>;
+}
 export function Request({ x }: { x: Task }) {
   const letter = x.kind === 'letter', ready = !!x.message && !x.sent && !x.done;
   return (
     <article className={cn('border-t py-[1.1rem] [overflow-wrap:anywhere]', x.done && 'opacity-60')}>
       <h3 className="mb-1.5 text-[1.3rem]">{x.title}</h3>
       {x.sent && !x.done && <Small className="mb-2">{T(`Sent on ${when(x.sent, lang)}. When they answer, give it to your AI: it can read it and add what it says.`, `Enviado el ${when(x.sent, lang)}. Cuando contesten, dáselo a tu IA: puede leerlo y sumar lo que dice.`, `Отправлено ${when(x.sent, lang)}. Когда придёт ответ, передайте его своему ИИ: он прочитает и добавит то, что там сказано.`)}</Small>}
-      {x.details && <p className="mb-3"><Rich text={x.details} /></p>}
+      {x.details && <Details text={x.details} />}
       {x.message && (x.sent || x.done ? <Collapsible className="mb-2"><CollapsibleTrigger className="py-1">{T('What you sent', 'Lo que enviaste', 'Что вы отправили')}</CollapsibleTrigger><CollapsibleContent><Sheet x={x} /></CollapsibleContent></Collapsible> : <Sheet x={x} />)}
       {ready && blank(x) && <p className="mb-2">{T('Fill in what\'s in [brackets] before you send it.', 'Completá lo que está entre [corchetes] antes de enviarlo.', 'Перед отправкой заполните то, что в [скобках].')}</p>}
       {x.translation && <Collapsible className="mb-2"><CollapsibleTrigger className="py-1">{t.show}</CollapsibleTrigger><CollapsibleContent><Lines>{x.translation}</Lines></CollapsibleContent></Collapsible>}

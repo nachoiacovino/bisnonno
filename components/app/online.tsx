@@ -2,9 +2,7 @@
 
 // The app on the website: coming in with Google, seeing what an agent changed far away, and the family's link and comments.
 import { type FormEvent, useMemo, useState } from 'react';
-import { cn } from 'cn';
 import { Button } from '@/components/ui/button';
-import { DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Names, Small } from '@/components/tree';
@@ -23,7 +21,6 @@ import { createStore, useStore } from '@/lib/store';
 import { inside as cameIn, threads } from '@/lib/talk.js';
 import type { Family, Lang, Note, Person } from '@/lib/types';
 import type { Waiting } from '@/lib/waiting';
-import { openWindow } from '@/lib/windows';
 import { apart, forFamily, secret, settle, Shared as Vault, standing } from '@/lib/vault.js';
 import { chosen, online, speak } from '@/lib/words.js';
 import { PAGES, type Shared } from '@/lib/shared-tree';
@@ -49,7 +46,7 @@ const failed = () => { used('problem_shown', { what: 'failed' }); return T('It d
 /** Kept as plain text by an earlier version. */
 const readBefore = () => { try { return localStorage.getItem('bisnonno-read') ?? ''; } catch { return ''; } };
 /** The family's side: what they wrote, and the link once it's open. why: what to say at the door. */
-const ours = createStore<{ notes: Note[]; read: string; door: boolean; why?: string }>({ notes: [], read: mem.get('read-at', readBefore()), door: false });
+const ours = createStore<{ notes: Note[]; read: string; door: boolean; why?: string; /** What they called the tree before it came here. */ called?: string }>({ notes: [], read: mem.get('read-at', readBefore()), door: false });
 let family: Shared | null = null, sharing = false, version = 0, empty = false, came = false;
 
 /** An agent works far away and nobody tells this page, so it looks for itself. */
@@ -169,28 +166,26 @@ const host: Host = {
   },
 };
 
-// Windows
-const shareNow = (title?: string) => { openWindow((close) => (kept().share ? <Links close={close} /> : <Share title={title} close={close} />)); };
-/** title: what they called it before it came here. */
-function Share({ title: called, close }: { title?: string; close: () => void }) {
-  const ourFamily = T('Our family', 'Nuestra familia', 'Наша семья'), [name, setName] = useState(called ?? ourFamily), [said, setSaid] = useState(''), [busy, setBusy] = useState(false);
+// Inviting the family
+/** The way in, before there is a link. */
+function Invite() {
+  const called = useStore(ours, (x) => x.called), ourFamily = T('Our family', 'Nuestra familia', 'Наша семья'), [name, setName] = useState(called ?? ourFamily), [said, setSaid] = useState(''), [busy, setBusy] = useState(false);
   const make = async () => {
     setBusy(true); setSaid(T('Locking it…', 'Cifrando…', 'Шифруем…')); sharing = true;
     try {
       const title = name.trim() || ourFamily;
       family = (await Vault.create({ title, data: { people: {}, links: [], sources: {}, tasks: [], root: null } })) as unknown as Shared;
       await publish({ id: family.id, key: family.key, owner: family.owner ?? '', title, pics: {}, version: 0, lang, whole: true });
-      ours.set({ notes: [] }); close(); shareNow();
+      ours.set({ notes: [] });
     } catch (e) { console.error(e); setBusy(false); setSaid(failed()); } finally { sharing = false; }
   };
   return (
     <>
-      <DialogTitle>{t.share}</DialogTitle>
+      <h2 className="text-[1.9rem]">{t.share}</h2>
       <p className="mt-3">{T('You get a private link. Whoever has it sees the tree and can comment, without an account. It stays up to date with what you find.', 'Te da un enlace privado. Quien lo tenga ve el árbol y puede comentar, sin cuenta. Se actualiza con lo que vayas encontrando.', 'Вы получите личную ссылку. Все, у кого она есть, видят древо и могут писать комментарии без регистрации. Древо по ссылке обновляется вместе с вашими находками.')}</p>
       <Small className="mt-3">{T('They see the tree with its scans, photos and stories, and where you looked. Living people show only their name and photo. Your chat and your to-do list are never included.', 'Ven el árbol con sus documentos, fotos e historias, y dónde buscaste. De la gente viva se ve solo el nombre y la foto. Tu chat y tus pendientes nunca van.', 'Видно древо с документами, фото и историями и то, где вы искали. О живых видны только имя и фото. Ваш чат и список дел никто не увидит.')}</Small>
       <p className="mt-3"><Label htmlFor="sh-t">{T('Name of the tree', 'Nombre del árbol', 'Название древа')}</Label><Input id="sh-t" maxLength={80} value={name} onInput={(e: FormEvent<HTMLInputElement>) => setName(e.currentTarget.value)} /></p>
-      <Small role="alert" className="mt-2">{said}</Small>
-      <DialogFooter><Button variant="plain" onClick={close}>{T('Not now', 'Ahora no', 'Не сейчас')}</Button><Button data-press="make link" disabled={busy} onClick={() => void make()}>{T('Create the link', 'Crear el enlace', 'Создать ссылку')}</Button></DialogFooter>
+      <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2"><Button data-press="make link" disabled={busy} onClick={() => void make()}>{T('Create the link', 'Crear el enlace', 'Создать ссылку')}</Button><span role="alert" className="text-[0.9rem] text-soft">{said}</span></p>
     </>
   );
 }
@@ -219,18 +214,16 @@ function Reads({ share }: { share: FamilyLink }) {
   );
 }
 type Offer = 'gather' | 'whole';
-function Links({ close }: { close: () => void }) {
-  const share = useStore(app, (x) => x.s?.share), [offer, setOffer] = useState<Offer | null>(null), [said, setSaid] = useState(''), [busy, setBusy] = useState(false);
-  useExternalSync(() => { let here = true; void family?.open().then(({ value }) => { const s = kept().share; if (here && s) setOffer(apart(value, s) ? 'gather' : s.whole ? null : 'whole'); }, () => {}); return () => { here = false; }; }, [], 'servidor');
-  if (!share) return null;
-  const take = async () => { setBusy(true); sharing = true; try { await (offer === 'gather' ? gather(setSaid) : keep({ ...share, whole: true, version: 0 })); close(); } catch (e) { console.error(e); setBusy(false); setSaid(failed()); return; } finally { sharing = false; } await load(); };
-  const end = async () => { try { await (family ?? open(share)).remove(); } catch (e) { if ((e as { status?: number }).status !== 404) return T('It didn\'t work. Try again', 'No funcionó. Probá de nuevo', 'Не получилось. Попробуйте ещё раз'); } await keep(null); family = null; ours.set({ notes: [] }); close(); };
+/** The link, to send to whoever isn't there yet. */
+function Link({ share }: { share: FamilyLink }) {
+  const [offer, setOffer] = useState<Offer | null>(null), [said, setSaid] = useState(''), [busy, setBusy] = useState(false);
+  useExternalSync(() => { let here = true; const now = kept().share; if (now) void (family ?? open(now)).open().then(({ value }) => { const s = kept().share; if (here && s) setOffer(apart(value, s) ? 'gather' : s.whole ? null : 'whole'); }, () => {}); return () => { here = false; }; }, [], 'servidor');
+  const take = async () => { setBusy(true); sharing = true; try { await (offer === 'gather' ? gather(setSaid) : keep({ ...share, whole: true, version: 0 })); setOffer(null); } catch (e) { console.error(e); setBusy(false); setSaid(failed()); return; } finally { sharing = false; } setBusy(false); await load(); };
   return (
     <>
-      <DialogTitle>{t.shared}</DialogTitle>
-      <p className="mt-3">{T('Send this to your family. What they write shows up under "Comments", and we email you.', 'Mandale esto a tu familia. Lo que escriban aparece en "Comentarios", y te avisamos por email.', 'Отправьте это семье. То, что они напишут, появится в разделе «Комментарии», и мы сообщим вам по почте.')}</p>
+      <p className="mb-3">{T('Send them this link. Whoever has it sees the tree, answers your questions and comments, without an account. We email you when they write.', 'Mandales este enlace. Quien lo tenga ve el árbol, responde tus preguntas y comenta, sin cuenta. Te avisamos por email cuando escriban.', 'Отправьте родным эту ссылку. Все, у кого она есть, видят древо, отвечают на вопросы и пишут комментарии без регистрации. Когда кто-то напишет, мы сообщим вам по почте.')}</p>
       <Reads share={share} />
-      <Small className="mt-3">{T('Whoever gets it can pass it on.', 'Quien lo recibe lo puede reenviar.', 'Тот, кто её получит, может переслать её дальше.')}</Small>
+      <p className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1"><SeeIt share={share} /><Small>{T('Whoever gets it can pass it on.', 'Quien lo recibe lo puede reenviar.', 'Тот, кто её получит, может переслать её дальше.')}</Small></p>
       {offer && (
         <div className="mt-4">
           <Small>{offer === 'gather' ? T('This link shows a file you put there yourself, so what changes here doesn\'t change it. You can bring its scans, photos, places and stories into your account. From then on, the link follows your account. Nothing that is already here is lost.', 'Este enlace muestra un archivo que pusiste vos, así que lo que cambie acá no lo cambia. Podés traer sus documentos, fotos, lugares e historias a tu cuenta. Desde ese momento, el enlace sigue a tu cuenta. No se pierde nada de lo que ya está acá.', 'По этой ссылке открывается отдельно загруженный файл, поэтому изменения здесь на неё не влияют. Можно перенести из него документы, фото, места и истории в аккаунт. После этого ссылка будет следовать за аккаунтом. Ничего из того, что здесь есть, не пропадёт.')
@@ -238,10 +231,15 @@ function Links({ close }: { close: () => void }) {
           <p className="mt-2.5"><Button variant="line" disabled={busy} onClick={() => void take()}>{offer === 'gather' ? T('Bring everything here', 'Traer todo acá', 'Перенести всё сюда') : T('Show them too', 'Mostrarlos también', 'Показать и их')}</Button> <span role="alert" className="ml-2 text-[0.9rem] text-soft">{said}</span></p>
         </div>
       )}
-      <DialogFooter><span data-press="stop sharing"><Sure ask={T('Delete the link and the comments? Press again', '¿Borrar el enlace y los comentarios? Tocá de nuevo', 'Удалить ссылку и комментарии? Нажмите ещё раз')} work={end}>{T('Stop sharing', 'Dejar de compartir', 'Закрыть доступ')}</Sure></span><Button onClick={close}>{T('Done', 'Listo', 'Готово')}</Button></DialogFooter>
     </>
   );
 }
+
+function Stop({ share }: { share: FamilyLink }) {
+  const end = async () => { try { await (family ?? open(share)).remove(); } catch (e) { if ((e as { status?: number }).status !== 404) return T('It didn\'t work. Try again', 'No funcionó. Probá de nuevo', 'Не получилось. Попробуйте ещё раз'); } await keep(null); family = null; ours.set({ notes: [] }); };
+  return <p className="mt-10 border-t pt-4" data-press="stop sharing"><Sure ask={T('Delete the link and the comments? Press again', '¿Borrar el enlace y los comentarios? Tocá de nuevo', 'Удалить ссылку и комментарии? Нажмите ещё раз')} work={end}>{T('Stop sharing', 'Dejar de compartir', 'Закрыть доступ')}</Sure></p>;
+}
+const SeeIt = ({ share }: { share: FamilyLink }) => <a data-press="see as family" href={linkTo(share, { owner: true })} target="_blank" className="underline underline-offset-[0.2em] hover:text-stamp">{T('See it as your family does', 'Verlo como tu familia', 'Посмотреть, как видит семья')}</a>;
 
 // What the website adds to the app
 /** Whoever keeps the tree, answering their family. The tree usually starts from them. */
@@ -257,14 +255,18 @@ function FamilyTab() {
   const { notes } = useStore(ours, (x) => x), s = useStore(app, (x) => x.s), by = useSpeaker(), last = notes.at(-1)?.at ?? '', here = s ? cameIn(notes).map((k) => whoIs(s.family, k)).filter((p) => p !== undefined) : [];
   useExternalSync(() => { if (last) { mem.set('read-at', last); ours.set({ read: last }); } }, [last], 'servidor');
   if (!s) return null;
-  const { share, agents, family: { root } } = s, wait = threads(notes).some((x) => !x.done);
+  const { share, agents } = s, wait = threads(notes).some((x) => !x.done);
+  if (!share) return <Invite />;
   return (
     <>
       <h2 className="mb-3 text-[1.9rem]">{t.family}</h2>
+      <h3 className="mb-2 text-[1.45rem]">{T('Invite them', 'Invitalos', 'Пригласить')}</h3>
+      <Link key={share.id} share={share} />
+      <h3 className="mt-9 mb-2 border-t border-ink pt-5 text-[1.45rem]">{T('What they wrote', 'Lo que escribieron', 'Что они написали')}</h3>
       {here.length > 0 && <Small className="mb-3">{T('Already here: ', 'Ya entraron: ', 'Уже здесь: ')}<Names people={here} see={see} /></Small>}
       {!!agents && wait && <div className="mb-4 bg-sheet px-3.5 py-3"><p>{T('Your AI can go through these with you, and fix the tree:', 'Tu IA puede repasarlos con vos, y corregir el árbol:', 'Ваш ИИ может разобрать их вместе с вами и исправить древо:')}</p><Code text={T('Read what my family wrote in Bisnonno, and let\'s fix what\'s wrong.', 'Leé lo que escribió mi familia en Bisnonno, y corrijamos lo que esté mal.', 'Прочитай, что написала моя семья в Bisnonno, и давай исправим ошибки.')} /></div>}
-      <AllTalk notes={notes} by={by} empty={<p className="mb-4">{share ? T('Nobody has written yet. Whoever opens the link says who they are, and can comment on anybody.', 'Todavía no escribió nadie. Quien abre el enlace dice quién es, y puede comentar sobre cualquiera.', 'Пока никто не написал. Каждый, кто откроет ссылку, говорит, кто он, и может написать о ком угодно.') : T('Share the tree and your family can tell you what they know about each person, and what is wrong.', 'Compartí el árbol y tu familia puede contarte lo que sabe de cada persona, y qué está mal.', 'Поделитесь древом, и семья расскажет, что знает о каждом и где ошибки.')}</p>} />
-      {root && <p className="mt-5"><Button variant={notes.length ? 'line' : undefined} data-press="share" onClick={() => shareNow()}>{share ? T('See the link', 'Ver el enlace', 'Показать ссылку') : t.share}</Button></p>}
+      <AllTalk notes={notes} by={by} empty={<p>{T('Nobody has written yet. Whoever opens the link says who they are, and can comment on anybody.', 'Todavía no escribió nadie. Quien abre el enlace dice quién es, y puede comentar sobre cualquiera.', 'Пока никто не написал. Каждый, кто откроет ссылку, говорит, кто он, и может написать о ком угодно.')}</p>} />
+      <Stop share={share} />
     </>
   );
 }
@@ -278,8 +280,7 @@ const AnswersTo: Extras['Answers'] = ({ on }) => {
 };
 const extras: Extras = {
   useFresh: () => useStore(ours, (x) => x.notes.filter((n) => n.at > x.read && n.is !== 'me' && !n.own).length),
-  Top: function Top() { const share = useStore(app, (x) => x.s?.share), root = useStore(app, (x) => x.s?.family.root); return root && <Button variant="nav" data-press="share" className={cn(share && 'phone:hidden')} onClick={() => shareNow()}>{share ? t.shared : <><span className="phone:hidden">{t.share}</span><span className="hidden phone:inline">{T('Share', 'Compartir', 'Поделиться')}</span></>}</Button>; },
-  More: function More() { const share = useStore(app, (x) => x.s?.share); return share && <li><a data-press="see as family" href={linkTo(share, { owner: true })} target="_blank" className="underline underline-offset-[0.2em] hover:text-stamp">{T('See it as your family does', 'Verlo como tu familia', 'Посмотреть, как видит семья')}</a></li>; },
+  More: function More() { const share = useStore(app, (x) => x.s?.share); return share && <li><SeeIt share={share} /></li>; },
   Family: FamilyTab,
   Comments: AboutThem,
   Answers: AnswersTo,
@@ -340,7 +341,7 @@ function Door({ why }: { why?: string }) {
 
 /** The tree they had open is in their account now, and so is what they came for. */
 function landed(w: Waiting) {
-  if (w.why === 'link') shareNow(w.title);
+  if (w.why === 'link') { ours.set({ called: w.title }); app.set({ tab: 'family' }); }
   else app.set({ note: T('Your tree is saved. Sign in on any device and it\'s there.', 'Tu árbol está guardado. Entrá desde cualquier dispositivo y ahí está.', 'Древо сохранено. Войдите с любого устройства, и оно будет там.') });
 }
 
