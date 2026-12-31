@@ -9,6 +9,7 @@ import { partners } from '@/lib/kin.js';
 import { plain, when } from '@/lib/plain.js';
 import { best, standing } from '@/lib/proof.js';
 import { isWeb, lang, T } from '@/lib/say';
+import { union } from '@/lib/shared.js';
 import type { Family, Happening, Link, Person, Source } from '@/lib/types';
 import { doubts, year, yearText } from '@/lib/years.js';
 import { Lines, Small, Web } from './bits';
@@ -16,6 +17,9 @@ import { useTree } from './context';
 
 /** The importer's own note about a file isn't a paper about anybody. */
 export const imported = (s: Source) => s.kind === 'file' && !!s.says?.startsWith('Imported on');
+
+/** Every paper about somebody, and about who their parents are. The file it all came from isn't one. */
+export const papersOf = (family: Family, p: Person) => union(p.sources, ...family.links.filter((l) => l.child === p.id).map((l) => l.sources)).map((id) => family.sources[id]).filter((s) => s && !imported(s));
 
 const Quoted = ({ children, className }: { children: ReactNode; className?: string }) => <span className={cn('text-[0.86rem] text-soft italic', className)}>{children}</span>;
 
@@ -108,5 +112,5 @@ export function Papers({ list, shot, kind }: { list: Source[]; shot: (s: Source)
 /** What a page says about somebody's parents that isn't certain enough for the tree. */
 export const Leads = ({ title, children }: { title: string; children: ReactNode }) => <><h3 className="mt-6 mb-2 text-[1.3rem]">{title}</h3>{children}</>;
 export const NameButton = ({ p }: { p: Person }) => { const { see } = useTree(); return <Button variant="plain" size="sm" className="mr-2.5 font-semibold" onClick={() => see(p.id)}>{p.name}</Button>; };
-/** The person's panel: next to the tree, or under it on a phone. */
+/** The scan of a document, among the pictures. */
 export const paperOf = (family: Family, s: Source) => family.pictures?.find((x) => x.paper === s.id);

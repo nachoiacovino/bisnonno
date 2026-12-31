@@ -1,11 +1,12 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { type ReactNode, useEffectEvent, useState } from 'react';
+import { type ReactNode, useEffectEvent } from 'react';
 import { cn } from 'cn';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useDrop } from '@/hooks/use-drop';
 import { useExternalSync } from '@/hooks/use-external-sync';
 import { useCounting } from '@/hooks/use-counting';
 import { countAs, TREES } from '@/lib/browser';
@@ -23,13 +24,14 @@ const Found = dynamic(() => import('./found').then((m) => m.Found), { ssr: false
 const TakeOut = dynamic(() => import('./found').then((m) => m.TakeOutThis), { ssr: false });
 const Problem = dynamic(() => import('./found').then((m) => m.Problem), { ssr: false });
 
-/** The page where a tree is opened. Until there's one, what's inside: the header and what this is for. children: the rest of the introduction. */
-/** then: what somebody came to do with their file, which opens as soon as it's read. */
-/** demo: the page is the invented family, and nothing else can be opened. */
+/**
+ * The page where a tree is opened. Until there's one, what's inside: the header and what this is for. children: the rest of the introduction.
+ * then: what somebody came to do with their file, which opens as soon as it's read. demo: the page is the invented family, and nothing else can be opened.
+ */
 export function TreePage({ lang, header, intro, footer, then, demo = false, children }: { lang: Lang; header: ReactNode; intro: ReactNode; footer: ReactNode; then?: 'print' | 'sheet' | 'check'; demo?: boolean; children?: ReactNode }) {
   sayIn(lang);
   useCounting();
-  const raw = useStore(tree.store, (s) => s.raw), root = useStore(tree.store, (s) => s.root), family = tree.familyOf({ raw, root }), [dropping, setDropping] = useState(false);
+  const raw = useStore(tree.store, (s) => s.raw), root = useStore(tree.store, (s) => s.root), family = tree.familyOf({ raw, root });
   const read = async (f: File) => {
     const had = !!family, r = await tree.load(f);
     if ('report' in r && then === 'check') tree.land('check');
@@ -40,10 +42,8 @@ export function TreePage({ lang, header, intro, footer, then, demo = false, chil
     else if (had) openWindow((close) => <Problem text={r.problem} close={close} />);
   };
   const sample = async () => { await tree.tryIt(false, then === 'check'); if (then === 'check') tree.land('check'); }, sampled = useEffectEvent(() => { void sample(); });
-  const wake = useEffectEvent(() => { countAs(demo ? 'demo' : 'file'); if (demo) void tree.tryIt(true); else void tree.wake(lang).then(async (x) => { if (x === 'apart') await (await import('./share')).shareApart(); }); }), dropped = useEffectEvent((f: File) => { void read(f); });
+  const wake = useEffectEvent(() => { countAs(demo ? 'demo' : 'file'); if (demo) void tree.tryIt(true); else void tree.wake(lang).then(async (x) => { if (x === 'apart') await (await import('./share')).shareApart(); }); }), dropped = useEffectEvent((f: File) => { void read(f); }), dropping = useDrop((files) => { void read(files[0]); });
   useExternalSync(() => {
-    const over = (e: DragEvent) => { e.preventDefault(); setDropping(true); }, out = (e: DragEvent) => { if (!e.relatedTarget) setDropping(false); };
-    const drop = (e: DragEvent) => { e.preventDefault(); setDropping(false); const f = e.dataTransfer?.files[0]; if (f) dropped(f); };
     const opened = () => wake();
     // Changing the language keeps the tree open.
     const cross = (e: MouseEvent) => { const a = (e.target as Element).closest?.('a[hreflang]') as HTMLAnchorElement | null, s = tree.store.get().shared; if (a && s) a.hash = s.link('').slice(1); };
@@ -53,8 +53,8 @@ export function TreePage({ lang, header, intro, footer, then, demo = false, chil
     const early = globalThis as { bisnonnoEarly?: boolean }, chosen = document.querySelector<HTMLInputElement>('#file')?.files?.[0];
     if (chosen) dropped(chosen); else if (early.bisnonnoEarly) sampled();
     early.bisnonnoEarly = false;
-    addEventListener('dragover', over); addEventListener('dragleave', out); addEventListener('drop', drop); addEventListener('hashchange', opened); addEventListener('popstate', tree.back); addEventListener('click', cross); document.addEventListener('visibilitychange', tree.catchUp);
-    return () => { removeEventListener('dragover', over); removeEventListener('dragleave', out); removeEventListener('drop', drop); removeEventListener('hashchange', opened); removeEventListener('popstate', tree.back); removeEventListener('click', cross); document.removeEventListener('visibilitychange', tree.catchUp); };
+    addEventListener('hashchange', opened); addEventListener('popstate', tree.back); addEventListener('click', cross); document.addEventListener('visibilitychange', tree.catchUp);
+    return () => { removeEventListener('hashchange', opened); removeEventListener('popstate', tree.back); removeEventListener('click', cross); document.removeEventListener('visibilitychange', tree.catchUp); };
   }, [], 'dom');
   if (family) return <main id="main" className="h-dvh overflow-hidden"><Viewer family={family} suggest={!then} check={then === 'check'} /></main>;
   return (

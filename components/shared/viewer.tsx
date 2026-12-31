@@ -9,11 +9,11 @@ import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/u
 import { Input, Textarea } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Close, Finder, GRADES, Key, Keys, Leads, Lines, NameButton, Names, OR_FAMILY, Paragraphs, Small, Unsure, Web, Zooms } from '@/components/tree';
+import { Close, Finder, focus, GRADES, Key, Keys, Leads, Lines, NameButton, Names, OR_FAMILY, Paragraphs, Small, Unsure, Web, Zooms } from '@/components/tree';
 import { TreeProvider, type TreeView, useTree } from '@/components/tree/context';
 import { Doubles, MergeWith } from '@/components/tree/doubles';
 import { Fan, type Zoomable } from '@/components/tree/fan';
-import { Born, Died, Doubts, From, imported, Life, paperOf, Papers, Relatives } from '@/components/tree/person';
+import { Born, Died, Doubts, From, imported, Life, paperOf, Papers, papersOf, Relatives } from '@/components/tree/person';
 import { Album, albumOf, Cards, Look, PageShot } from '@/components/tree/pictures';
 import { hasMap, MapStage, PlaceList, PlacePanel } from '@/components/tree/places';
 import { AllTalk, type Speaker, TalkAbout, TalkForm } from '@/components/tree/talk';
@@ -21,6 +21,7 @@ import { Questions } from '@/components/tree/questions';
 import { RelativesTab } from '@/components/tree/relatives';
 import { dated, Telling, tellingNames } from '@/components/tree/timeline';
 import { Windows } from '@/components/windows';
+import { PickFile } from '@/components/pick-file';
 import { useExternalSync } from '@/hooks/use-external-sync';
 import { countAs, PHOTOS, pressed, tabbed, typed } from '@/lib/browser';
 import { keyOf, whoIs } from '@/lib/people';
@@ -80,7 +81,6 @@ export function Viewer({ family, suggest, check }: { family: Family; suggest: bo
 }
 /** A picture as something to talk about. A scan goes by its document. */
 const thing = (x: Picture): Note['on'] => ({ what: 'picture', id: x.paper ?? x.id, title: x.title ?? '' });
-const focus = (e: HTMLElement | null) => e?.focus({ preventScroll: true });
 
 function Bar({ me }: { me?: Person }) {
   const { shared, invented, title, notes, only } = useStore(tree.store, (x) => x), side = useStore(tree.store, (x) => x.side), fresh = tree.told(notes).filter((n) => n.at > tree.seenAt(shared?.id) && !tree.wrote(n.id)).length;
@@ -162,7 +162,7 @@ function Stands({ l }: { l: Link }) {
 }
 function PersonPanel({ p }: { p: Person }) {
   const { family } = useTree(), { shared, root, only } = useStore(tree.store, (s) => s), talks = useStore(tree.store, tree.canTalk), mine = useStore(tree.store, tree.canChange), me = tree.meIn(tree.store.get()), up = family.links.filter((l) => l.child === p.id), solid = up.filter((l) => l.grade !== 'lead'), leads = up.filter((l) => l.grade === 'lead');
-  const papers = [...new Set([...(p.sources ?? []), ...up.flatMap((l) => l.sources)])].map((s) => family.sources[s]).filter((s) => s && !imported(s)), shots = albumOf(family).filter((x) => x.people.some((k) => whoIs(family, k) === p)), about = notesIn(p.notes, lang) as string | undefined, kin = tree.kinOf(p);
+  const papers = papersOf(family, p), shots = albumOf(family).filter((x) => x.people.some((k) => whoIs(family, k) === p)), about = notesIn(p.notes, lang) as string | undefined, kin = tree.kinOf(p);
   return (
     <>
       <Close onClick={() => tree.go({ side: null })} />
@@ -191,12 +191,11 @@ function Face({ photo }: { photo: string }) {
   return <div ref={ask} className={cn('mount print mt-2 mb-6 ml-1.5 w-fit p-2', !url && 'hidden')}>{url && <img src={url} alt="" className="block h-44 w-36 object-cover" />}</div>;
 }
 function PhotoOf({ p }: { p: Person }) {
-  const pick = useRef<HTMLInputElement>(null), [said, setSaid] = useState('');
+  const [said, setSaid] = useState('');
   const save = async (work: Promise<void>) => { setSaid(T('Saving…', 'Guardando…', 'Сохраняем…', 'Salvando…', 'Wird gespeichert…')); try { await work; setSaid(''); } catch (e) { setSaid((e as { status?: number }).status === undefined ? T('We couldn\'t read that picture.', 'No pudimos leer esa imagen.', 'Не удалось прочитать этот снимок.', 'Não conseguimos ler essa imagem.', 'Wir konnten dieses Bild nicht lesen.') : tree.say(e)); } };
   return (
     <p className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
-      <Input ref={pick} type="file" accept={PHOTOS} hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) void save(tree.addPhoto(p, f)); e.currentTarget.value = ''; }} />
-      <Button variant="plain" onClick={() => pick.current?.click()}>{p.photo ? T('Change the photo', 'Cambiar la foto', 'Заменить фото', 'Trocar a foto', 'Foto ändern') : T('Add a photo', 'Agregar una foto', 'Добавить фото', 'Adicionar uma foto', 'Foto hinzufügen')}</Button>
+      <PickFile accept={PHOTOS} take={(f) => void save(tree.addPhoto(p, f))}>{p.photo ? T('Change the photo', 'Cambiar la foto', 'Заменить фото', 'Trocar a foto', 'Foto ändern') : T('Add a photo', 'Agregar una foto', 'Добавить фото', 'Adicionar uma foto', 'Foto hinzufügen')}</PickFile>
       {p.photo && <Button variant="plain" onClick={() => void save(tree.setPhoto(p, async () => undefined))}>{T('Take it away', 'Sacarla', 'Убрать', 'Tirar', 'Entfernen')}</Button>}
       <span role="alert" className="text-[0.92rem] text-soft">{said}</span>
     </p>

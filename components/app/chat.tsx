@@ -5,6 +5,7 @@ import { cn } from 'cn';
 import { Button } from '@/components/ui/button';
 import { Input, Textarea } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PickFile } from '@/components/pick-file';
 import { Small, Web } from '@/components/tree';
 import { useExternalSync } from '@/hooks/use-external-sync';
 import { TREES, typed } from '@/lib/browser';
@@ -31,8 +32,7 @@ export const Said = memo(function Said({ m }: { m: Message }) {
 
 /** Brings a tree from another program. */
 export function Bring({ children = t.bring, ...look }: { children?: ReactNode } & Pick<ComponentProps<typeof Button>, 'variant' | 'size' | 'className'>) {
-  const pick = useRef<HTMLInputElement>(null);
-  return <><Input ref={pick} type="file" accept={TREES} hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) void bringTree(f); e.currentTarget.value = ''; }} /><Button variant="plain" {...look} onClick={() => pick.current?.click()}>{children}</Button></>;
+  return <PickFile accept={TREES} take={(f) => void bringTree(f)} {...look}>{children}</PickFile>;
 }
 
 export function Chat() {

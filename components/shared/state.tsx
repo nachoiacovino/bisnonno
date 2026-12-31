@@ -8,6 +8,7 @@ import { plain } from '@/lib/plain.js';
 import { withScans } from '@/lib/proof.js';
 import { inTongue } from '@/lib/said.js';
 import { lang, sayIn, T, upper } from '@/lib/say';
+import { each } from '@/lib/shared.js';
 import { PAGES, type Shared } from '@/lib/shared-tree';
 import { createStore, once } from '@/lib/store';
 import { ready } from './parts';
@@ -274,9 +275,10 @@ async function patiently<V>(work: () => Promise<V>): Promise<V> {
 }
 async function send(s: Shared, data: Family, files: Files, tell: (x: string) => void) {
   for (const p of get().raw?.pictures ?? []) if (p.file && p.mark) sent.set(`${s.id} ${p.mark}`, p.file);
-  const todo = (data.pictures ?? []).filter((p) => !p.file), queue = [...todo];
-  let done = 0, failed: unknown = null;
-  const one = async (p: Picture) => {
+  const todo = (data.pictures ?? []).filter((p) => !p.file);
+  let done = 0;
+  // Three at a time: they all write in the same list.
+  await each(todo, 3, async (p) => {
     const bytes = files.get(p.path ?? '');
     if (!bytes) throw new Error('A picture is missing');
     const mark = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].slice(0, 12).map((x) => x.toString(16).padStart(2, '0')).join(''), id = `${s.id} ${mark}`;
@@ -291,10 +293,7 @@ async function send(s: Shared, data: Family, files: Files, tell: (x: string) => 
     delete p.path;
     Object.assign(p, { file: sent.get(id), mark });
     tell(`${T('Pictures', 'Fotos', 'Снимки', 'Fotos', 'Bilder')}: ${++done} / ${todo.length}`);
-  };
-  // Three at a time: they all write in the same list.
-  await Promise.all([1, 2, 3].map(async () => { for (let p = queue.shift(); p && !failed; p = queue.shift()) try { await one(p); } catch (e) { failed ??= e; } }));
-  if (failed) throw failed;
+  });
 }
 export async function share(name: string, hide: boolean, tell: (x: string) => void) {
   const { raw, root, files } = get(), title = name.trim() || get().title, { Shared: Vault, withoutLiving } = await ready.vault();
@@ -355,9 +354,9 @@ export const joiner = {
   async apart(a: string, b: string) { const { start, root, did } = get(); await put(await change((t, rules) => { rules.apart(t, { a, b }); }), start, root); set({ did: [...did, { what: 'apart', a, b }] }); },
   say: (e: unknown) => ((e as Failure).status === undefined ? plain((e as Error).message, lang) ?? '' : say(e)),
 };
-/** Whoever opened a file, or owns the link of one, can put it right. */
 /** There are comments where the family is: behind a link, and in the invented one. */
 export const canTalk = (s: State) => !!s.shared || s.invented;
+/** Whoever opened a file, or owns the link of one, can put it right. */
 export const canChange = (s: State) => !s.invented && !s.account && !s.only && (!s.shared || !!s.shared.owner);
 export async function remove() {
   const s = shared();

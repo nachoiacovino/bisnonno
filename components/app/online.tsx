@@ -17,11 +17,12 @@ import { whoIs } from '@/lib/people';
 import { isLang } from '@/lib/langs.js';
 import { howMuch, toSay } from '@/lib/said.js';
 import { count, inApp as T, lang, LANGS } from '@/lib/say';
+import { each } from '@/lib/shared.js';
 import { createStore, useStore } from '@/lib/store';
 import { inside as cameIn, threads } from '@/lib/talk.js';
 import type { Family, Lang, Note, Person } from '@/lib/types';
 import type { Waiting } from '@/lib/waiting';
-import { apart, forFamily, secret, settle, Shared as Vault, standing } from '@/lib/vault.js';
+import { apart, filesOf, forFamily, secret, settle, Shared as Vault, standing } from '@/lib/vault.js';
 import { chosen, online, speak } from '@/lib/words.js';
 import { PAGES, type Shared } from '@/lib/shared-tree';
 import { Agents, AgentTab, Tick } from './agents';
@@ -109,8 +110,8 @@ async function publish(share: FamilyLink, sure = false) {
   // A file put in the link by hand may have more than the account. That one stays until somebody brings it here.
   if (apart(there, share) && !sure) return keep({ ...share, version: s.version });
   const { data, todo } = forFamily(s.family as never, { whole: share.whole, log: s.log, title: share.title } as never) as unknown as { data: Family; todo: { key: string; page: string; size: number; put: (name: string) => void }[] };
-  const to = family, left = [...todo], up = standing(there, share) as Record<string, string>;
-  await Promise.all([1, 2, 3, 4].map(async () => { for (let x; (x = left.shift());) try { x.put(pics[x.key] = up[x.key] ?? await again(async () => to.addPicture(await picture(x.page, x.size)))); } catch (e) { if ((e as { status?: number }).status !== undefined) { left.length = 0; throw e; } console.error(e); } }));
+  const to = family, up = standing(there, share) as Record<string, string>;
+  await each(todo, 4, async (x) => { try { x.put(pics[x.key] = up[x.key] ?? await again(async () => to.addPicture(await picture(x.page, x.size)))); } catch (e) { if ((e as { status?: number }).status !== undefined) throw e; console.error(e); } });
   await family.replace({ title: share.title, data: settle(data) as Family, account: true });
   await keep({ ...share, pics, version: s.version });
 }
@@ -118,7 +119,7 @@ async function publish(share: FamilyLink, sure = false) {
 async function gather(tell: (x: string) => void) {
   const share = kept().share;
   if (!family || !share) return;
-  const from = family, { value } = await from.open(), all = [...new Set([...(value.data.pictures ?? []).map((p) => p.file), ...Object.values(value.data.people).map((p) => p.photo)].filter((x) => x !== undefined))].filter(Boolean);
+  const from = family, { value } = await from.open(), all = filesOf(value.data as never);
   const pages = await addPages(all.map((name) => ({ name, get: async () => (await from.picture(name)).split(',')[1] })), tell);
   await api('/api/gather', { file: await packed(new Blob([JSON.stringify(value.data)])), pages });
   await load();
@@ -199,7 +200,7 @@ function Reads({ share }: { share: FamilyLink }) {
   return (
     <>
       <div data-press="copy link"><Copy key={to} value={linkTo({ ...share, reads: to })} /></div>
-      <p className="mt-2 flex items-center gap-3"><Label htmlFor="sh-l" className="flex-none">{T('They read it in', 'Lo leen en', 'На каком языке')}</Label><NativeSelect id="sh-l" value={to} onChange={(e) => void pick(e.currentTarget.value as Lang)}>{Object.entries(LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</NativeSelect></p>
+      <p className="mt-2 flex items-center gap-3"><Label htmlFor="sh-l" className="flex-none">{T('They read it in', 'Lo leen en', 'На каком языке')}</Label><NativeSelect id="sh-l" value={to} onChange={(e) => void pick(e.currentTarget.value as Lang)} options={LANGS} /></p>
       <Small role="alert" className="mt-1">{said}</Small>
       {/* With nothing translated into the language of the app, the tree is most likely written in it. */}
       {left > 0 && (ready > 0 || to !== lang) && (
@@ -271,20 +272,17 @@ function FamilyTab() {
     </>
   );
 }
-function AboutThem({ p }: { p: Person }) {
+/** What they said about somebody, or under a question. */
+function Said({ p, on }: { p?: Person; on?: Note['on'] }) {
   const { notes } = useStore(ours, (x) => x), share = useStore(app, (x) => !!x.s?.share), by = useSpeaker();
-  return share && <><h3 className="mt-6 mb-2 text-[1.3rem]">{T('What the family says', 'Lo que cuenta la familia', 'Что рассказывает семья')}</h3><TalkAbout notes={notes} by={by} p={p} /></>;
+  return share && <>{p && <h3 className="mt-6 mb-2 text-[1.3rem]">{T('What the family says', 'Lo que cuenta la familia', 'Что рассказывает семья')}</h3>}<TalkAbout notes={notes} by={by} p={p} on={on} /></>;
 }
-const AnswersTo: Extras['Answers'] = ({ on }) => {
-  const { notes } = useStore(ours, (x) => x), share = useStore(app, (x) => !!x.s?.share), by = useSpeaker();
-  return share && <TalkAbout notes={notes} by={by} on={on} />;
-};
 const extras: Extras = {
   useFresh: () => useStore(ours, (x) => x.notes.filter((n) => n.at > x.read && n.is !== 'me' && !n.own).length),
   More: function More() { const share = useStore(app, (x) => x.s?.share); return share && <li><SeeIt share={share} /></li>; },
   Family: FamilyTab,
-  Comments: AboutThem,
-  Answers: AnswersTo,
+  Comments: Said,
+  Answers: Said,
   Agent: AgentTab,
   Account,
   News: ResearchNews,

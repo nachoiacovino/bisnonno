@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/u
 import { NativeSelect } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Finder, GRADES, Key, Keys, Lines, OR_FAMILY, Paragraphs, Small, Web } from '@/components/tree';
+import { Finder, focus, GRADES, Key, Keys, Lines, OR_FAMILY, Paragraphs, Small, Web } from '@/components/tree';
 import { TreeProvider, type TreeView, useTree } from '@/components/tree/context';
 import { Fan, type Zoomable } from '@/components/tree/fan';
 import { Doubles, doublesOf } from '@/components/tree/doubles';
@@ -19,6 +19,7 @@ import { hasMap, MapStage, PlaceList, PlacePanel } from '@/components/tree/place
 import { RelativesTab } from '@/components/tree/relatives';
 import { dated, Telling, tellingNames } from '@/components/tree/timeline';
 import { Windows } from '@/components/windows';
+import { useDrop } from '@/hooks/use-drop';
 import { useExternalSync } from '@/hooks/use-external-sync';
 import { pressed, saveAs, tabbed, used } from '@/lib/browser';
 import { relation } from '@/lib/kin.js';
@@ -26,7 +27,7 @@ import { look as lookNow, type Look as Colours, wear } from '@/lib/look';
 import { plain } from '@/lib/plain.js';
 import { sureOf } from '@/lib/proof.js';
 import { asSearched } from '@/lib/said.js';
-import { APP_LANGS, type AppSaid, count, inApp as T, lang, upper } from '@/lib/say';
+import { APP_LANGS, count, inApp as T, lang, upper } from '@/lib/say';
 import { useStore } from '@/lib/store';
 import type { Family, Lang, Person } from '@/lib/types';
 import { openWindow } from '@/lib/windows';
@@ -56,13 +57,11 @@ const ORDER: Tab[] = ['tree', 'relatives', 'map', 'pictures', 'stories', 'todo']
 const none = () => 0;
 
 export function App({ extras }: { extras?: Extras }) {
-  const x = useStore(app, (s) => s), { s } = x, small = useSyncExternalStore(phone.subscribe, phone.get, () => false), [dropping, setDropping] = useState(false), accept = useEffectEvent((files: FileList) => { if (s) void take(files); });
+  const x = useStore(app, (s) => s), { s } = x, small = useSyncExternalStore(phone.subscribe, phone.get, () => false), bring = (files: FileList) => { if (s) void take(files); }, accept = useEffectEvent(bring), dropping = useDrop(bring);
   useExternalSync(() => {
     const paste = (e: ClipboardEvent) => { if (e.clipboardData?.files.length) { e.preventDefault(); accept(e.clipboardData.files); } };
-    const over = (e: DragEvent) => { e.preventDefault(); setDropping(true); }, out = (e: DragEvent) => { if (!e.relatedTarget) setDropping(false); };
-    const drop = (e: DragEvent) => { e.preventDefault(); setDropping(false); if (e.dataTransfer?.files.length) accept(e.dataTransfer.files); };
-    addEventListener('paste', paste); addEventListener('dragover', over); addEventListener('dragleave', out); addEventListener('drop', drop);
-    return () => { removeEventListener('paste', paste); removeEventListener('dragover', over); removeEventListener('dragleave', out); removeEventListener('drop', drop); };
+    addEventListener('paste', paste);
+    return () => { removeEventListener('paste', paste); };
   }, [], 'dom');
   const family = s && read(s.family), view = useMemo<TreeView | null>(() => family ? { family, see, place: hasMap(family) ? toMap : undefined, open: (p) => host.at(`/pages/${p.page}`), look: (list, i) => { pressed('picture'); app.set({ look: { list, i } }); }, title: (y) => plain(y.title, lang) ?? '', says: (y) => plain(y.says, lang) } : null, [family]);
   const full: Partial<Record<Tab, boolean>> = s ? { tree: true, relatives: !!s.family.root, map: !!s.family.root && hasMap(s.family), pictures: albumOf(s.family).length > 0, stories: !!s.family.stories?.length || dated(s.family), todo: true, chat: chatIsTab(small), family: !!extras && !!(s.share ?? s.family.root) } : {};
@@ -108,7 +107,6 @@ function Header({ tabs, tab, extras, useFresh }: { tabs: Tab[]; tab: Tab; extras
   );
 }
 
-const focus = (e: HTMLElement | null) => e?.focus({ preventScroll: true });
 const panel = 'min-h-0 overflow-y-auto border-l bg-sheet px-5 pt-5 pb-8 outline-none [overflow-wrap:anywhere]';
 function Work({ tab, extras }: { tab: Tab; extras?: Extras }) {
   const { family } = useTree(), picked = useStore(app, (x) => x.picked), spot = useStore(app, (x) => x.spot);
@@ -201,7 +199,7 @@ async function withPhotos(tell: (x: string) => void) {
   saveAs((await treeZip(ged, pagesIn(ged), async (p: string) => (await answered(`/pages/${p}`)).arrayBuffer(), (n: number, all: number) => tell(`${n} / ${all}`))) as BlobPart[], 'family.zip', 'application/zip');
 }
 interface Models { models: { id: string; name: string }[]; chosen: string }
-const LOOKS: Record<Colours, AppSaid> = { light: ['Light', 'Claro', 'Светлое'], device: ['Same as my device', 'Igual que mi dispositivo', 'Как на устройстве'], dark: ['Dark', 'Oscuro', 'Тёмное'] };
+const looks = (): Record<Colours, string> => ({ light: T('Light', 'Claro', 'Светлое'), device: T('Same as my device', 'Igual que mi dispositivo', 'Как на устройстве'), dark: T('Dark', 'Oscuro', 'Тёмное') });
 function Settings({ close, extras }: { close: () => void; extras?: Extras }) {
   const s = kept(), a = s.account, [models, setModels] = useState<Models | string | null>(null), about = 'text-[0.9rem] text-soft';
   useExternalSync(() => { let here = true; if (a.mode) void api<Models>('/api/models').then((m) => { if (here) setModels(m); }, (e: unknown) => { if (here) setModels(plain((e as Error).message, lang) ?? ''); }); return () => { here = false; }; }, [a.mode], 'servidor');
@@ -217,8 +215,8 @@ function Settings({ close, extras }: { close: () => void; extras?: Extras }) {
       )}
       <Section name={T('Language and appearance', 'Idioma y apariencia', 'Язык и оформление')}>
         <div className="grid grid-cols-2 gap-x-4 gap-y-3 phone:grid-cols-1">
-          <p><Label htmlFor="lang">{t.language}</Label><NativeSelect id="lang" defaultValue={lang} onChange={(e) => { const to = e.currentTarget.value as Lang; used('setting_changed', { what: 'language', to }); speak(to); }}>{Object.entries(APP_LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</NativeSelect></p>
-          <p><Label htmlFor="look">{T('Appearance', 'Apariencia', 'Оформление')}</Label><NativeSelect id="look" defaultValue={lookNow()} onChange={(e) => { const to = e.currentTarget.value as Colours; used('setting_changed', { what: 'look', to }); wear(to); }}>{Object.entries(LOOKS).map(([k, v]) => <option key={k} value={k}>{T(...v)}</option>)}</NativeSelect></p>
+          <p><Label htmlFor="lang">{t.language}</Label><NativeSelect id="lang" defaultValue={lang} onChange={(e) => { const to = e.currentTarget.value as Lang; used('setting_changed', { what: 'language', to }); speak(to); }} options={APP_LANGS} /></p>
+          <p><Label htmlFor="look">{T('Appearance', 'Apariencia', 'Оформление')}</Label><NativeSelect id="look" defaultValue={lookNow()} onChange={(e) => { const to = e.currentTarget.value as Colours; used('setting_changed', { what: 'look', to }); wear(to); }} options={looks()} /></p>
         </div>
       </Section>
       <Section name={T('Your tree', 'Tu árbol', 'Ваше древо')}>

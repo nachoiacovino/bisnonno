@@ -18,9 +18,9 @@ export interface Seat { id: string | null; of?: string; g: number; slot: number;
 export const seatsOf = once((f: Family) => place(f as never) as Seat[]);
 
 export const GRADES = (g?: string) => ({ proven: T('Proven', 'Probado', 'Подтверждено', 'Provado', 'Belegt'), family: T('The family knows', 'Lo sabe la familia', 'Знает семья', 'A família sabe', 'Die Familie weiß es'), probable: T('Probable', 'Probable', 'Вероятно', 'Provável', 'Wahrscheinlich'), lead: T('Not sure', 'Sin confirmar', 'Не подтверждено', 'Não confirmado', 'Nicht sicher') } as Record<string, string>)[g ?? ''];
-/** Something that isn't certain says so. */
 /** For the key under the tree: what a solid color means when the family knows some of it. */
 export const OR_FAMILY = () => T('A document, or the family knows', 'Un documento, o lo sabe la familia', 'Подтверждено или знает семья', 'Um documento, ou a família sabe', 'Ein Dokument, oder die Familie weiß es');
+/** Something that isn't certain says so. */
 export const Unsure = ({ sure }: { sure?: string }) => (/^(probable|lead)$/.test(sure ?? '') ? <Badge variant={sure as Grade} className="ml-2">{GRADES(sure)}</Badge> : null);
 
 export function Web({ href, children, className }: { href?: string; children: ReactNode; className?: string }) {
@@ -33,6 +33,9 @@ export const Paragraphs = ({ text, className }: { text?: string; className?: str
 
 /** Which grandparent, as a square of their colour. */
 export const Dot = ({ side, className }: { side?: number; className?: string }) => <i className={cn('mr-2 inline-block size-[0.85rem] flex-none border border-ink align-[-0.08rem]', className)} style={{ background: colour(side) }} />;
+
+/** What has just opened at the side takes the keyboard. */
+export const focus = (e: HTMLElement | null) => e?.focus({ preventScroll: true });
 
 /** A in a list, B and C. */
 export function Names({ people, see, and = false, className }: { people: Person[]; see: (id: string) => void; and?: boolean; className?: string }) {

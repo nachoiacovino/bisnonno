@@ -1,8 +1,9 @@
 'use client';
 
 // The windows for sharing a tree that was opened from a file, and for keeping it. A new link needs an account: lib/trees.ts checks it too.
-import { type FormEvent, type ReactNode, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useState } from 'react';
 import { cn } from 'cn';
+import { PickFile } from '@/components/pick-file';
 import { Google } from '@/components/google';
 import { Small } from '@/components/tree/bits';
 import { Button } from '@/components/ui/button';
@@ -74,7 +75,7 @@ function Apart({ close }: { close: () => void }) {
 }
 /** The link is made: the family's, and the one only for whoever made it. */
 export function Sharing({ close }: { close: () => void }) {
-  const shared = useStore(tree.store, (s) => s.shared), [speaks, setSpeaks] = useState<Lang>(lang), [said, setSaid] = useState(''), pick = useRef<HTMLInputElement>(null);
+  const shared = useStore(tree.store, (s) => s.shared), [speaks, setSpeaks] = useState<Lang>(lang), [said, setSaid] = useState('');
   const replace = async (f: File) => { setSaid(T('Reading…', 'Leyendo…', 'Читаем…', 'Lendo…', 'Wird gelesen…')); try { await tree.replaceWith(f, setSaid); close(); } catch (e) { setSaid((e as { status?: number }).status === undefined ? T('That is not a GEDCOM file.', 'Ese no es un archivo GEDCOM.', 'Это не файл GEDCOM.', 'Esse não é um arquivo GEDCOM.', 'Das ist keine GEDCOM-Datei.') : tree.say(e)); } };
   if (!shared) return null;
   return (
@@ -83,12 +84,11 @@ export function Sharing({ close }: { close: () => void }) {
       <p className="mt-3 font-semibold">{T('For your family', 'Para tu familia', 'Для семьи', 'Para sua família', 'Für deine Familie')}</p>
       {/* The link opens in the language of whoever gets it. */}
       <Copy key={speaks} value={shared.link(location.origin + PAGES[speaks])} />
-      <p className="mt-2 flex items-center gap-3"><Label htmlFor="sh-l" className="flex-none">{T('They read it in', 'Lo leen en', 'На каком языке', 'Eles leem em', 'Sie lesen ihn auf')}</Label><NativeSelect id="sh-l" value={speaks} onChange={(e) => setSpeaks(e.currentTarget.value as Lang)}>{Object.entries(LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</NativeSelect></p>
+      <p className="mt-2 flex items-center gap-3"><Label htmlFor="sh-l" className="flex-none">{T('They read it in', 'Lo leen en', 'На каком языке', 'Eles leem em', 'Sie lesen ihn auf')}</Label><NativeSelect id="sh-l" value={speaks} onChange={(e) => setSpeaks(e.currentTarget.value as Lang)} options={LANGS} /></p>
       <p className="mt-5"><b className="font-semibold">{T('Only for you', 'Solo para vos', 'Только для вас', 'Só para você', 'Nur für dich')}</b><br /><span className="text-[0.92rem] text-soft">{T('Opens it on another device as the owner, so you can update or delete it. Keep it somewhere safe: we can\'t recover it.', 'Lo abre en otro dispositivo como dueño, para actualizarlo o borrarlo. Guardalo bien: no podemos recuperarlo.', 'Открывает древо как хозяину: можно обновить или удалить. Сохраните её, восстановить мы не сможем.', 'Abre a árvore em outro aparelho como dono, para atualizar ou apagar. Guarde bem: não conseguimos recuperar.', 'Öffnet ihn auf einem anderen Gerät als Besitzer, zum Aktualisieren oder Löschen. Bewahre ihn sicher auf: Wir können ihn nicht wiederherstellen.')}</span></p>
       <Copy value={shared.link(tree.base(), { owner: true })} />
       <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
-        <Input ref={pick} type="file" accept={TREES} hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) void replace(f); e.currentTarget.value = ''; }} />
-        <Button variant="plain" onClick={() => pick.current?.click()}>{T('Replace with a newer file', 'Reemplazar por un archivo más nuevo', 'Заменить новым файлом', 'Substituir por um arquivo mais novo', 'Durch eine neuere Datei ersetzen')}</Button>
+        <PickFile accept={TREES} take={(f) => void replace(f)}>{T('Replace with a newer file', 'Reemplazar por un archivo más nuevo', 'Заменить новым файлом', 'Substituir por um arquivo mais novo', 'Durch eine neuere Datei ersetzen')}</PickFile>
         <Sure ask={T('Delete the tree and every comment? Press again', '¿Borrar el árbol y todos los comentarios? Tocá de nuevo', 'Удалить древо и все комментарии? Нажмите ещё раз', 'Apagar a árvore e todos os comentários? Toque de novo', 'Stammbaum und alle Kommentare löschen? Noch einmal tippen')} work={() => tree.remove().then(close, (e) => tree.say(e))}>{T('Delete it', 'Borrarlo', 'Удалить', 'Apagar', 'Löschen')}</Sure>
       </div>
       <Small role="alert" className="mt-2">{said}</Small>

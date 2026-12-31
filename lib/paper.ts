@@ -2,7 +2,7 @@
 import { happened } from './events.js';
 import { draw, place } from './fan.js';
 import { when } from './plain.js';
-import { day, lang, T } from './say';
+import { ancestors, day, lang, T } from './say';
 import type { Family, Happening, Link, Person } from './types';
 
 /** Millimetres, lying down. */
@@ -15,7 +15,6 @@ const FINE = 1.3;
 /** How many generations back the tree goes. */
 export const deep = (family: Family) => (place(family as never) as { id: string | null; g: number }[]).reduce((n, s) => (s.id ? Math.max(n, s.g) : n), 0);
 const node = (tag: string, props: Record<string, string> = {}, ...kids: (Node | string)[]) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) e.setAttribute(k, v); e.append(...kids); return e; };
-const NAMES = () => [T('Where the tree starts', 'Donde empieza el árbol', 'Начало древа', 'Onde a árvore começa', 'Wo der Stammbaum beginnt'), T('Parents', 'Padres', 'Родители', 'Pais', 'Eltern'), T('Grandparents', 'Abuelos', 'Бабушки и дедушки', 'Avós', 'Großeltern'), T('Great-grandparents', 'Bisabuelos', 'Прабабушки и прадедушки', 'Bisavós', 'Urgroßeltern'), T('Great-great-grandparents', 'Tatarabuelos', 'Прапрабабушки и прапрадедушки', 'Trisavós', 'Ururgroßeltern')];
 
 /** What is known about somebody, in a line. Of somebody who may be alive, only the name, as in the drawing. */
 function line(p: Person) {
@@ -26,9 +25,9 @@ function line(p: Person) {
 function everybody(family: Family, rings: number) {
   const groups: Person[][] = [], seen = new Set<string>();
   for (const s of place(family as never) as { id: string | null; g: number }[]) if (s.id && s.g <= rings && !seen.has(s.id)) { seen.add(s.id); (groups[s.g] ??= []).push(family.people[s.id]); }
-  const rest = Object.values(family.people).filter((p) => !seen.has(p.id)).sort((a, b) => a.name.localeCompare(b.name, lang)), names = NAMES();
+  const rest = Object.values(family.people).filter((p) => !seen.has(p.id)).sort((a, b) => a.name.localeCompare(b.name, lang));
   const part = (title: string, list: Person[]) => [node('h2', {}, title), node('ul', {}, ...list.map(line))];
-  return node('section', { class: 'everybody' }, ...groups.flatMap((g, i) => part(names[i] ?? T(`Generation ${i}`, `Generación ${i}`, `${i}-е поколение`, `Geração ${i}`, `Generation ${i}`), g)), ...(rest.length ? part(T('Everybody else', 'Los demás', 'Остальные', 'Os demais', 'Alle anderen'), rest) : []));
+  return node('section', { class: 'everybody' }, ...groups.flatMap((g, i) => part(ancestors(i) ?? T(`Generation ${i}`, `Generación ${i}`, `${i}-е поколение`, `Geração ${i}`, `Generation ${i}`), g)), ...(rest.length ? part(T('Everybody else', 'Los demás', 'Остальные', 'Os demais', 'Alle anderen'), rest) : []));
 }
 
 /** Puts the pages in the document, where only the printer sees them. unread: how many people have no room for their name. */

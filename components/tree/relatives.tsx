@@ -8,7 +8,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { hasRelatives, relatives } from '@/lib/kin.js';
 import { keyOf } from '@/lib/people';
-import { count, some, T } from '@/lib/say';
+import { ancestors, count, some, T } from '@/lib/say';
 import type { Family, Link, Person, Told } from '@/lib/types';
 import { Dot, Finder, GRADES, Names, Paragraphs, Partly, seatsOf, Small, span, Unsure, Zooms } from './bits';
 import { Chart } from './chart';
@@ -24,7 +24,7 @@ function PersonRow({ p, children, sign }: { p: Person; children?: ReactNode; sig
 const Tag = ({ l }: { l: Link }) => { const said = l.said ?? (l.grade === 'lead' ? 'lead' : null); return said && <Badge variant={said} className="ml-2">{GRADES(said)}</Badge>; };
 
 /** Everybody, by how far back they are. On a phone it's easier to read than the drawing. */
-const age = (g: number) => [T('Where the tree starts', 'Donde empieza el árbol', 'Начало древа', 'Onde a árvore começa', 'Wo der Stammbaum beginnt'), T('Parents', 'Padres', 'Родители', 'Pais', 'Eltern'), T('Grandparents', 'Abuelos', 'Бабушки и дедушки', 'Avós', 'Großeltern'), T('Great-grandparents', 'Bisabuelos', 'Прабабушки и прадедушки', 'Bisavós', 'Urgroßeltern'), T('Great-great-grandparents', 'Tatarabuelos', 'Прапрабабушки и прапрадедушки', 'Trisavós', 'Ururgroßeltern')][g] ?? T(`Ancestors, generation ${g}`, `Antepasados, generación ${g}`, `Предки, ${g}-е поколение`, `Antepassados, geração ${g}`, `Vorfahren, Generation ${g}`);
+const age = (g: number) => ancestors(g) ?? T(`Ancestors, generation ${g}`, `Antepasados, generación ${g}`, `Предки, ${g}-е поколение`, `Antepassados, geração ${g}`, `Vorfahren, Generation ${g}`);
 function Everybody({ twice }: { twice?: ReactNode }) {
   const { family, see } = useTree();
   const { groups, joined, apart } = useMemo(() => {

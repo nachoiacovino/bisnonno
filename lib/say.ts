@@ -17,6 +17,8 @@ export const tongue = () => at(lang);
 export const T = (...all: Said) => all[tongue()];
 /** For what only the app says. */
 export const inApp = (...all: AppSaid) => all[tongue()] ?? all[0];
+/** What the ancestors of a generation are called, while it has a name. */
+export const ancestors = (g: number): string | undefined => [T('Where the tree starts', 'Donde empieza el árbol', 'Начало древа', 'Onde a árvore começa', 'Wo der Stammbaum beginnt'), T('Parents', 'Padres', 'Родители', 'Pais', 'Eltern'), T('Grandparents', 'Abuelos', 'Бабушки и дедушки', 'Avós', 'Großeltern'), T('Great-grandparents', 'Bisabuelos', 'Прабабушки и прадедушки', 'Bisavós', 'Urgroßeltern'), T('Great-great-grandparents', 'Tatarabuelos', 'Прапрабабушки и прапрадедушки', 'Trisavós', 'Ururgroßeltern')][g];
 const locale = () => LOCALE[lang];
 export const count = (n: number) => new Intl.NumberFormat(locale()).format(n);
 /** Russian changes the word with the number. */

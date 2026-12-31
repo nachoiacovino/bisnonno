@@ -1,15 +1,15 @@
 'use client';
 
-import { type ComponentType, useRef } from 'react';
+import type { ComponentType } from 'react';
 import { cn } from 'cn';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Input } from '@/components/ui/input';
+import { PickFile } from '@/components/pick-file';
 import { Close, Leads, Lines, NameButton, Small, Web } from '@/components/tree';
 import { useTree } from '@/components/tree/context';
 import { MergeWith } from '@/components/tree/doubles';
-import { Born, Died, Doubts, imported, Life, Papers, Relatives } from '@/components/tree/person';
+import { Born, Died, Doubts, imported, Life, Papers, papersOf, Relatives } from '@/components/tree/person';
 import { PageShot } from '@/components/tree/pictures';
 import { PHOTOS } from '@/lib/browser';
 import { word } from '@/lib/events.js';
@@ -57,10 +57,9 @@ function Parent({ l }: { l: Link }) {
 }
 
 export function PersonPanel({ p, Comments }: { p: Person; Comments?: ComponentType<{ p: Person }> }) {
-  const { family } = useTree(), live = useStore(app, (s) => !!s.live), mode = useStore(app, (s) => s.s?.account.mode), pick = useRef<HTMLInputElement>(null);
+  const { family } = useTree(), live = useStore(app, (s) => !!s.live), mode = useStore(app, (s) => s.s?.account.mode);
   const links = family.links.filter((l) => l.child === p.id), solid = links.filter((l) => l.grade !== 'lead'), leads = links.filter((l) => l.grade === 'lead'), who = upper(relation(family as never, family.root, p.id, lang, { bare: true }) as string | null);
-  // The file it all came from isn't a paper about anybody.
-  const papers = [...new Set([...(p.sources ?? []), ...links.flatMap((l) => l.sources)])].map((x) => family.sources[x]).filter((x) => x && !imported(x)), about = notesIn(p.notes, lang) as string | undefined;
+  const papers = papersOf(family, p), about = notesIn(p.notes, lang) as string | undefined;
   return (
     <>
       <Close onClick={() => see(null)} />
@@ -78,8 +77,7 @@ export function PersonPanel({ p, Comments }: { p: Person; Comments?: ComponentTy
       {/* What only matters to whoever is checking the tree stays folded, so it doesn't get in the way of reading. */}
       {solid.length > 0 && <Collapsible key={String(solid.some((l) => asksAbout(l)))} id="checks" className="my-5 border-t pt-2.5" defaultOpen={solid.some((l) => asksAbout(l))}><CollapsibleTrigger data-press="sources and proof" className="py-1">{word('sure', lang)}</CollapsibleTrigger><CollapsibleContent>{solid.map((l) => <Parent key={l.parent} l={l} />)}</CollapsibleContent></Collapsible>}
       <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Input ref={pick} type="file" accept={PHOTOS} hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) go(setPhoto(p.id, f)); e.currentTarget.value = ''; }} />
-        <Button variant="plain" data-press="add photo" onClick={() => pick.current?.click()}>{p.photo ? t.photoNew : t.photo}</Button>
+        <PickFile accept={PHOTOS} take={(f) => go(setPhoto(p.id, f))} data-press="add photo">{p.photo ? t.photoNew : t.photo}</PickFile>
         {p.photo && <Button variant="plain" data-press="remove photo" onClick={() => go(setPhoto(p.id, null))}>{t.photoOff}</Button>}
         <span data-press="same person"><MergeWith p={p} how={joiner} /></span>
       </p>
