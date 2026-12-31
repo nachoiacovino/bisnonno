@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { cn } from 'cn';
 import { Small } from '@/components/tree/bits';
 import { Badge } from '@/components/ui/badge';
+import { Research, type ResearchState } from './research';
 import { Table, TableBody, TableCell, TableHead, TableRow } from '@/components/ui/table';
 
 interface Agent { name: string; can: string[]; made: Date; used: Date | null }
@@ -9,9 +10,9 @@ interface Did { changes: number; searches: number; last?: Date | null }
 /** relatives: how many browsers said who they are or wrote. null when there's no way to know. */
 interface FamilyLink { gone: boolean; made: string | null; relatives: number | null; notes: number | null; last: string | null }
 interface Account {
-  id: string; email: string; google: boolean; made: Date; ours: boolean; quiet?: boolean;
+  id: string; email: string; google: boolean; made: Date; ours: boolean; quiet?: boolean; research?: ResearchState & { at: Date };
   seen?: Date | null; changed?: Date | null; people?: number; pictures?: number; file?: { at: Date | string; added: number | null } | null;
-  link?: FamilyLink | null; agents?: Agent[]; did?: Did; agentDid?: Did; stuck?: 'empty' | 'no agent' | null;
+  link?: FamilyLink | null; agents?: Agent[]; did?: Did; agentDid?: Did; /** Changes that Bisnonno research made. */ we?: number; onlyUs?: boolean; stuck?: 'empty' | 'no agent' | null;
 }
 interface Totals { accounts: number; quiet: number; trees: number; files: number; shared: number; joined: number; agents: number; empty: number; alone: number }
 
@@ -40,6 +41,7 @@ const Tree = ({ a }: { a: Account }) => (!a.people ? <Nothing>Nobody in it yet</
     <Small>{a.file ? <>Brought a file <When at={a.file.at} /></> : 'Started without a file'}</Small>
     {a.file && <Small>{a.file.added === null ? 'People added since: not known' : a.file.added ? `${many(a.file.added, 'person', 'people')} added since` : 'Nobody added since'}</Small>}
     {a.did && did(a.did) && <Small>{did(a.did)} by hand</Small>}
+    {!!a.we && <Small>{many(a.we, 'change')} by Bisnonno research{a.onlyUs && ', and nobody else yet'}</Small>}
     {a.changed && <Small>Last change <When at={a.changed} /></Small>}
   </>
 ));
@@ -64,6 +66,7 @@ const Row = ({ a }: { a: Account }) => (
       <Small>Signed up <When at={a.made} />{!a.google && ', without Google'}</Small>
       {!a.quiet && <Small>{a.seen ? <>Last in <When at={a.seen} /></> : 'Last in: not known'}</Small>}
       {(a.ours || a.stuck) && <p className="mt-1.5">{a.ours ? <Badge variant="family">Yours</Badge> : <Badge variant="none">{a.stuck === 'empty' ? 'Empty' : 'No agent'}</Badge>}</p>}
+      <Research id={a.id} email={a.email} how={a.research} when={a.research && <When at={a.research.at} />} />
     </TableHead>
     {a.quiet ? <TableCell colSpan={3} className="py-4 text-soft phone:block phone:py-1.5">Turned counting off in Settings, so there’s only the account here.</TableCell> : (
       <>

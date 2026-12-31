@@ -9,6 +9,7 @@ import { grant as makeGrant } from '../lib/server/grant.js';
 import { mail } from '../lib/server/mail.js';
 import { outside } from '../lib/server/mcp.js';
 import { page as makePage } from '../lib/server/page.js';
+import { research as makeResearch } from '../lib/server/research.js';
 import { usage } from '../lib/server/usage.js';
 import { trees } from '../lib/trees.ts';
 import { PageError } from '../lib/web.js';
@@ -28,17 +29,18 @@ export async function world() {
   // Pages of the internet that the test made up: agents' own pages, and records to open.
   const net = new Map(), web = { open: async (url) => { if (!net.has(url)) throw new PageError('missing', 'The site answered 404.'); const x = net.get(url); return { url, type: 'text/html', body: Buffer.from(x) }; } };
   const grant = makeGrant({ db, door, read: async (url) => { if (!net.has(url)) throw new Error('nothing there'); return net.get(url); } });
+  const research = makeResearch({ db, door });
   // OpenPanel, which only writes down what it was sent.
   const sent = [], sending = [], counts = usage({ id: 'id', secret: 'shh', site: 'https://x.example', db, hash: door.hash, later: (p) => sending.push(p), ask: async (_, r) => { sent.push({ headers: r.headers, ...JSON.parse(r.body).payload, raw: r.body }); return new Response(''); } });
   const counted = async () => { await Promise.all(sending.splice(0)); return sent; };
-  const app = online({ db, blobs, door, grant, google, count: counts.count });
+  const app = online({ db, blobs, door, grant, research, google, count: counts.count });
   const origin = 'https://x.example';
   const kept = new Map(), n = { at: 0 }, store = { get: async (p) => kept.get(p) ?? null, put: async (p, text, tag) => { if (tag && kept.get(p)?.tag !== tag) throw new Error('conflict'); kept.set(p, { text, tag: String(++n.at) }); }, del: async (list) => { for (const p of list) kept.delete(p); } };
   // Emails, which are only written down. down: the one who sends them doesn't answer.
   const mails = Object.assign([], { down: false }), posting = [], mailer = mail({ db, door, site: origin, later: (p) => posting.push(p), post: async (m) => { if (mails.down) throw new Error('down'); mails.push(m); } }), mailed = async () => { await Promise.all(posting.splice(0)); return mails; };
   // What the server does once an agent was answered. meanwhile: something that happens while it waits.
   const following = [], quiet = {}, followed = async () => { await Promise.all(following.splice(0).map((f) => f())); };
-  const shared = trees(store, store, mailer.wrote), out = outside({ db, door, grant, online: app, page: makePage({ db, trees: shared }), web, blobs, count: counts.count, later: (work) => following.push(work), rest: async () => { await quiet.meanwhile?.(); } });
+  const shared = trees(store, store, mailer.wrote), out = outside({ db, door, grant, research, online: app, page: makePage({ db, trees: shared }), web, blobs, count: counts.count, later: (work) => following.push(work), rest: async () => { await quiet.meanwhile?.(); } });
   const go = (path, init = {}) => out(new Request(origin + path, init), '9.9.9.9');
   const call = async (path, body, { cookie, headers } = {}) => {
     const [p, q = ''] = path.split('?');
@@ -73,5 +75,5 @@ export async function world() {
     const set = r.headers.getSetCookie();
     return { go, to, sent: heard.at(-1), status: r.status, where: r.headers.get('location'), set, cookie: set.find((c) => /^__Host-bisnonno=/.test(c))?.split(';')[0] };
   }
-  return { followed, quiet, mailer, mails, mailed, counts, counted, go, net, shared, origin, db, files, trip, app, door, call, person, close: () => pgl.close() };
+  return { research, followed, quiet, mailer, mails, mailed, counts, counted, go, net, shared, origin, db, files, trip, app, door, call, person, close: () => pgl.close() };
 }

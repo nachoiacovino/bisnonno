@@ -95,12 +95,12 @@ export function AgentTab() {
   );
 }
 
-function Changes({ close }: { close: () => void }) {
+export function Changes({ close }: { close: () => void }) {
   const [list, again] = useList(async () => (await api<{ changes: Change[] }>('/api/changes')).changes);
   return (
     <>
       <DialogTitle>{T('What changed', 'Qué cambió', 'Что изменилось')}</DialogTitle>
-      <Small className="mt-2 mb-3">{T('Everything you and your AI changed, newest first.', 'Todo lo que cambiaron vos y tu IA, lo más nuevo primero.', 'Всё, что изменили вы и ваш ИИ, сначала новое.')}</Small>
+      <Small className="mt-2 mb-3">{T('Everything that changed and who did it, newest first.', 'Todo lo que cambió y quién lo hizo, lo más nuevo primero.', 'Всё, что изменилось, и кто это сделал, сначала новое.')}</Small>
       {typeof list === 'string' && <p>{list}</p>}{!list && '…'}
       {Array.isArray(list) && (list.length ? list.map((c) => <ChangeRow key={c.id} c={c} again={again} />) : <p>{T('Nothing yet.', 'Todavía nada.', 'Пока ничего.')}</p>)}
       <DialogFooter><Button onClick={close}>{t.close}</Button></DialogFooter>

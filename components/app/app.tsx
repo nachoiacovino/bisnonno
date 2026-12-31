@@ -46,6 +46,8 @@ export interface Extras {
   More: ComponentType; Family: ComponentType; Comments: ComponentType<{ p: Person }>; /** Under a question. */ Answers: Answers; Agent: ComponentType;
   /** In Settings: who came in, at the top, and the rest at the end. */
   Account: ComponentType; Settings: ComponentType;
+  /** What they have to know when they come in. */
+  News: ComponentType;
   /** How many comments nobody has read. */
   useFresh: () => number;
 }
@@ -81,6 +83,7 @@ export function App({ extras }: { extras?: Extras }) {
       </Tabs>
       {x.look && <Look list={x.look.list} i={x.look.i} turn={(i) => app.set({ look: x.look && { ...x.look, i } })} close={() => app.set({ look: null })} />}
       {extras && x.note && <div role="alert" className="fixed inset-x-4 bottom-4 z-40 mx-auto flex max-w-120 items-start gap-3 border border-ink bg-wash px-3.5 py-3"><p className="flex-1">{x.note}</p><Button variant="plain" onClick={() => app.set({ note: null })}>{t.close}</Button></div>}
+      {extras && <extras.News />}
       <Notices />
       <Windows />
       {dropping && <div className="pointer-events-none fixed inset-3 z-50 grid place-items-center border-[3px] border-dashed border-stamp bg-(--veil-paper) font-heading text-[2.2rem]">{t.drop}</div>}

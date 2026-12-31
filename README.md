@@ -32,7 +32,7 @@ codex mcp add bisnonno -- node "$PWD/bin/bisnonno.js" --mcp
 
 **Don't want to install anything?** Two parts of it are also on bisnonno.com:
 
-- [The app](https://bisnonno.com/app/), for working on a tree with your own agent. *Your AI* has the steps for each one. There your tree is stored on our server, and no AI reads it unless you connect one.
+- [The app](https://bisnonno.com/app/), for working on a tree with your own agent. *Your AI* has the steps for each one. There your tree is stored on our server, and no AI reads it unless you connect one or ask us to search for you, and you can turn that off in Settings.
 - [The page to share a tree](https://bisnonno.com/tree/), for looking at one you already have, and showing it to your family. It also has a map, pictures and stories when the file brings them. Opening and printing need no account, and the file stays in your browser. The link for your family needs a free account, which stores the tree the same way as the app. Your family doesn't need one.
 
 ## When your family reads another language
@@ -105,6 +105,7 @@ pnpm test && pnpm typecheck && pnpm lint
 | `lib/auth.js` | [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source) |
 | `lib/computer.js` | the server on your computer |
 | `lib/server/` | the server online. `.env.example` says what it needs |
+| `lib/server/research.js`, `scripts/research.mjs` | how whoever runs the website adds to the tree of somebody who allows it, without signing in as them |
 | `styles/colours.css` | every colour, light and dark |
 | `lib/look.ts` | light, unless somebody chooses dark or the same as the device |
 | `guides/` | how to interview, search and read old records. An agent asks for them with `research_guide` |

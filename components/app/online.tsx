@@ -27,6 +27,7 @@ import { PAGES, type Shared } from '@/lib/shared-tree';
 import { Agents, AgentTab, Tick } from './agents';
 import { arrive, Arriving, expect, useArriving, useBack } from './arriving';
 import { Download } from './download';
+import { Research, ResearchNews } from './research';
 import { Section, SignedIn } from './section';
 import { Code } from './steps';
 import { DoorPage, GoogleButton, homePage, OtherLanguages } from './door';
@@ -286,6 +287,7 @@ const extras: Extras = {
   Answers: AnswersTo,
   Agent: AgentTab,
   Account,
+  News: ResearchNews,
   Settings: AccountSettings,
 };
 /** Counted once it's kept, so turning the counting off is the last thing that isn't said. */
@@ -309,6 +311,7 @@ function AccountSettings() {
   return (
     <>
       <Agents />
+      <Research />
       <Section name={T('Emails and your data', 'Avisos y tus datos', 'Письма и ваши данные')}>
         <Tick on={mailed !== false} work={(on) => noted('emails', on, choose({ mailed: on }, '/api/mailed', on))} about={T('One email, until you look. It never says who wrote or what.', 'Un solo email, hasta que lo mires. Nunca dice quién escribió ni qué.', 'Одно письмо, пока вы не заглянете. В нём не сказано, кто написал и что.')}>{T('Email me when my family writes', 'Avisarme por email cuando mi familia escribe', 'Сообщать по почте, когда пишет семья')}</Tick>
         <Tick on={counted !== false} work={(on) => noted('counting', on, choose({ counted: on }, '/api/counted', on))} about={T('Things like "opened the map". Never names or what is in your tree.', 'Cosas como "abrió el mapa". Nunca nombres ni lo que hay en tu árbol.', 'Например, «открыта карта». Никаких имён и ничего из самого древа.')}>{T('Count what I use, to make Bisnonno better', 'Contar lo que uso, para mejorar Bisnonno', 'Учитывать, чем я пользуюсь, чтобы улучшать Bisnonno')}</Tick>
@@ -359,8 +362,8 @@ async function begin() {
   await arrive(landed);
   document.addEventListener('visibilitychange', () => { void look(); if (!document.hidden && family) void told().then((notes) => ours.set({ notes }), () => {}); });
   addEventListener('focus', () => void look());
-  // Now and then, only while somebody is looking, and an agent is connected or about to be.
-  setInterval(() => { const { s, tab } = app.get(); if (s?.agents || tab === 'chat') void look(); }, 20_000);
+  // Now and then, only while somebody is looking, and an agent is connected or about to be, or we may be adding something.
+  setInterval(() => { const { s, tab } = app.get(); if (s?.agents || s?.account.research?.on || tab === 'chat') void look(); }, 20_000);
   // Somebody starting out is waiting to see their agent arrive.
   setInterval(() => { if (empty) void look(); }, 4000);
 }

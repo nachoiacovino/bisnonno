@@ -45,3 +45,14 @@ create table if not exists uploads (hash text primary key, tree_id text not null
 create index if not exists agents_user on agents (user_id);
 create index if not exists tokens_agent on tokens (agent_id);
 create index if not exists changes_tree on changes (tree_id, id);
+
+-- Bisnonno research (lib/server/research.js): whether we may add to somebody's tree. One row each time it goes on or off, and the last one is how it is. ours: we did it, and not them. why: what we said, which they read. told: when they saw that we turned it on.
+create table if not exists research (id bigint generated always as identity primary key, user_id text not null references users on delete cascade, is_on boolean not null, ours boolean not null, why text not null default '', at timestamptz not null default now(), told timestamptz);
+-- What opens one account to our agent, only as hashes: a code that works once, and then an hour. It's tied to the row that turned it on, so it ends with it. used: the last time we were in.
+create table if not exists research_keys (hash text primary key, user_id text not null references users on delete cascade, research_id bigint not null references research on delete cascade, kind text not null, until timestamptz not null, used timestamptz);
+-- Files that our agent leaves have one of those keys, and not an agent.
+alter table uploads alter column agent_id drop not null;
+alter table uploads add column if not exists research_key text references research_keys on delete cascade;
+
+create index if not exists research_user on research (user_id, id);
+create index if not exists research_keys_user on research_keys (user_id);
