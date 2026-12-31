@@ -17,6 +17,8 @@ An index covers only part of the books. On a miss, check its coverage for the pa
 | **Nati in Trentino** — https://www.natitrentino.mondotrentino.net/ | Births and baptisms in Trentino, 1815–1923 | Free/manual name index for personal, non-commercial use. Find the parish book. |
 | **BeWeb — Beni archivistici ecclesiastici** — https://beweb.chiesacattolica.it/beniarchivistici/ | Italian Catholic diocesan and ecclesiastical archive descriptions | Official church finding aid/manual; route to the diocese or parish holding the register. |
 | **[Matricula Online](https://data.matricula-online.eu/)** | Church-register images from participating Italian archives | Free/manual register browser by place and book, not a name index. Check current coverage by archive and parish. |
+| **[CISEI](https://www.ciseionline.it/)** (Genoa) | Databases of Italian emigrants, with a filter for Brazil, the United States, Argentina, Canada or Australia | Free search by name shows a summary. The full entry is for members. Use it to find a departure, and look for the page behind it. |
+| **[Church books of Alto Adige](https://www.registriparrocchiali-altoadige.findbuch.net/)** | Catholic parishes of the diocese of Bolzano-Bressanone, 1565–1923 | The province's own site, with scans to browse by parish. |
 | **PARES — Portal de Archivos Españoles** — https://pares.cultura.gob.es/ | Spanish state archives, colonial, nobility, migration, military and digitized documents | Official/manual catalog/images. Capture archive, fonds, signature and image. |
 | **Registro Civil (Spain)** — https://www.mjusticia.gob.es/es/ciudadania/estado-civil/registro-civil | Civil registration and certificate requests | Official/manual; privacy and proof-of-interest rules apply. |
 | **Hemeroteca Digital BNE** — https://hemerotecadigital.bne.es/ | Spanish historical newspapers and periodicals | OCR/manual; verify page. |
@@ -43,10 +45,27 @@ morte`, `allegati`, `processetti`, `indice decennale`, `registro parrocchiale`,
 
 ## Tips for Italy
 
-- Civil registration: 1809 (Napoleonic south), 1866 (unified Italy)
+- Civil registration didn't start everywhere at once. Look at the table below before you say that a year has no civil records
 - Church records go back to 1500s (Council of Trent mandate)
 - Records in Italian, Latin, or local dialect depending on period
 - `fu` before a father's name means he was dead. `di` most often means he was alive
 - FamilySearch (familysearch.org) holds microfilms of Italian records.
+- Marriage papers are under `processetti` or `allegati`, depending on the province and the years. Try both words before you write down that there are none
+- Many scanned books have no name index online. After a miss in the name search, open the book itself: look for the yearly index in it, or for an `indice decennale`
+
+### When civil records start
+
+| Area | Civil records | Before and between |
+|---|---|---|
+| Mainland south | From 1809, without a break | Parish books |
+| Sicily | From 1820 | Parish books |
+| North and centre under Napoleon | A first series, in many places about 1806 to 1815. Turin has books from 1802 | Mostly parish books from then until 1866 |
+| Tuscany | 1808 to 1814, and again from June 1817 to 1865 | In the second period the priests kept the books and sent copies to Florence, so the State Archive there has them |
+| Most of Italy | From 1866 | |
+| Rome and Lazio | From 1870 | Parish books |
+| Veneto and most of Friuli | From 1871 | The Napoleonic series, then parish books |
+| Trentino and Alto Adige | From 1924 | Parish books, which were the official record under Austria |
+
+These are the usual years, and a town can differ. Look at which years the State Archive has for that town. Sources: [Portale Antenati](https://antenati.cultura.gov.it/il-portale/faq/), the State Archives of [Florence](https://archiviodistatofirenze.cultura.gov.it/statocivile/fondo_storia.html) and [Genoa](https://archiviodistatogenova.cultura.gov.it/patrimonio/guide/guida-alle-fonti-per-la-ricerca-biografica-e-genealogica/atti-dello-stato-civile), the [province of Bolzano](https://news.provinz.bz.it/it/news/i-registri-parrocchiali-dell-alto-adige-ora-sono-online) and a [parish inventory from Trentino](https://www.cultura.trentino.it/archivistorici/inventari/esporta/3464158). Antenati's own FAQ says 1918 for Trentino and Alto Adige, but the decree that brought civil records there is from September 1923, and they start on 1 January 1924.
 
 For Brazil and Spanish America, see [South America](south-america-sources.md). For Mexico, see [North America](north-america-sources.md#mexico).

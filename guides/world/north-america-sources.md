@@ -46,7 +46,14 @@ For Black families, including the step before 1870, use [African American resear
 1. Search the NUMIDENT **application** and **claim** files. The files are split by surname, and one person can have several entries. Try married, maiden and changed names.
 2. A miss proves nothing. Entries are missing, most deaths before 1962 are thin, and many deaths reported by states are left out. A missing death is no proof that the person lives.
 3. Ask the Social Security Administration for a copy of the original application, form SS-5. It shows what the person wrote.
-4. Compare the birthplace with a church book, naturalization file or passenger list from the time.
+4. Try the papers of the 1940s, for the person and for their brothers and sisters:
+   - **1942 draft cards**, for men born from 28 April 1877 to 16 February 1897. The card may give the place of birth. [NARA in St. Louis](https://www.archives.gov/st-louis/selective-service) sends copies, and Ancestry has the scans.
+   - **Alien registration, form AR-2**, August 1940 to March 1944, for everybody from the age of 14 who wasn't a citizen. It asks for the place of birth, the name at arrival and the ship. Since 17 May 2024 it is asked for at NARA, not at USCIS.
+5. Ask the [USCIS Genealogy Program](https://www.uscis.gov/records/genealogy/historical-records-series-available-from-the-genealogy-program), which charges for it:
+   - **C-Files**, naturalizations from 27 September 1906 to 31 March 1956.
+   - **Visa files**, for those who came to stay from July 1924 to March 1944. They name both parents, and most have a birth record or a sworn statement with them.
+6. Read the marks on the passenger list. A number written over the occupation, often with `505` and a date, means that this person started a naturalization between 1926 and about 1942. The first number is the district, which says roughly where they lived. [The long one doesn't find the file](https://www.jewishgen.org/infofiles/manifests/occ/): search by name.
+7. Compare the birthplace with a church book, naturalization file or passenger list from the time.
 
 ## Canada
 
