@@ -58,3 +58,17 @@ export function Timeline({ how }: { how?: (p: Person) => ReactNode }) {
     </>
   );
 }
+
+/** What the family tells and what has a date, in one tab. With only one of the two there's nothing to choose. stories: null when there are none. */
+export function Telling({ stories, how }: { stories: ReactNode; how?: (p: Person) => ReactNode }) {
+  const { family } = useTree(), [time, setTime] = useState(false), names = tellingNames();
+  if (!stories || !dated(family)) return stories || <Timeline how={how} />;
+  return (
+    <>
+      <ToggleGroup aria-label={names.stories} deselectable={false} value={[time ? 'time' : 'stories']} onValueChange={([to]) => setTime(to === 'time')} className="mb-7"><ToggleGroupItem value="stories" data-press="stories">{names.stories}</ToggleGroupItem><ToggleGroupItem value="time" data-press="timeline">{names.time}</ToggleGroupItem></ToggleGroup>
+      <div>{time ? <Timeline how={how} /> : stories}</div>
+    </>
+  );
+}
+/** What the tab is called: by what is in it. */
+export const tellingNames = () => ({ stories: T('Stories', 'Historias', 'Истории', 'Histórias', 'Geschichten'), time: T('Timeline', 'Tiempo', 'Время', 'Linha do tempo', 'Zeitleiste') });

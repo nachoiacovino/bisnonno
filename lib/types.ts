@@ -24,7 +24,8 @@ export interface Family {
   title?: string;
   version: number; root: string | null; next: number;
   people: Record<string, Person>; links: Link[]; sources: Record<string, Source>; tasks: Task[];
-  pictures?: Picture[]; places?: Record<string, Place>; stories?: Told[]; questions?: Told[]; branches?: (Told & { people: string[] })[]; searched?: Told[]; said?: Record<string, Record<string, string>>;
+  pictures?: Picture[]; places?: Record<string, Place>; stories?: Told[]; questions?: Told[]; /** What is known of the relatives who come from a couple. places: where they were born or went. */
+  branches?: (Told & { people: string[]; places?: string[] })[]; searched?: Told[]; said?: Record<string, Record<string, string>>;
 }
 /** What the importer found in a file. */
 export interface Report { people: number; program?: string; living: number; solid?: number; bare?: number; proven?: number; oddCount?: number; odd?: { name: string; why: string }[]; doubtCount?: number; doubts?: { name: string; why: string }[]; twinCount?: number; twins?: { name: string; born: string }[]; kept?: string }

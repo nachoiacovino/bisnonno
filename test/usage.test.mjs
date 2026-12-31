@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { GUIDES, PRESSES, SETUP, TABS } from '../lib/counting.js';
 import { programOf } from '../lib/programs.js';
 import { EVENTS, agentOf, allowed } from '../lib/server/usage.js';
 import { world } from './world.mjs';
@@ -66,4 +68,30 @@ test('every answer is one of a few fixed words', () => {
   for (const [name, { pages, ...answers }] of Object.entries(EVENTS)) for (const [k, list] of Object.entries(answers)) { assert.ok(Array.isArray(list) && list.length && list.every((x) => typeof x === 'string' && x.length < 30), `${name} ${k}`); assert.equal(allowed(name, { [k]: 'Rosa' }), null); }
   assert.deepEqual([agentOf('claude-code'), agentOf('Rosa\'s robot'), agentOf(undefined)], ['Claude', 'another', 'another']);
   assert.deepEqual(['FTM Family Tree Maker for Windows', 'MYHERITAGE MyHeritage Family Tree Builder', 'Geni.com', 'Rosa Prova', ' '].map(programOf), ['Family Tree Maker', 'MyHeritage', 'Geni', 'another', 'none']);
+});
+
+test('every button that counts has a name on the list, and nothing on the list is missing from the page', () => {
+  const files = readdirSync(new URL('../components/', import.meta.url), { recursive: true }).filter((f) => f.endsWith('.tsx') || f.endsWith('.ts')).map((f) => readFileSync(new URL(`../components/${f}`, import.meta.url), 'utf8')).join('\n');
+  const found = (how) => new Set([...files.matchAll(how)].map((m) => m[1]));
+  assert.deepEqual([...found(/(?:data-press=|\bpress=)"([^"]+)"/g), ...found(/pressed\('([^']+)'/g)].filter((x) => !PRESSES.includes(x)), []);
+  assert.deepEqual(PRESSES.filter((x) => !files.includes(`press="${x}"`) && !files.includes(`pressed('${x}'`)), []);
+  assert.deepEqual([...found(/(?:data-setup=|\bsetup=)"([^"]+)"/g), ...found(/setup\('([^']+)'/g)].filter((x) => !SETUP.includes(x)), []);
+  assert.deepEqual([...found(/<How name="([^"]+)"/g), ...found(/guide="([^"]+)"/g)].toSorted(), GUIDES.toSorted());
+  for (const tab of [...found(/\| '(\w+)'(?=[ ;])/g)].filter((x) => /^(tree|relatives|map|pictures|stories|todo|family)$/.test(x))) assert.ok(TABS.includes(tab), tab);
+});
+
+test('what somebody uses in the app goes with their number, and only what a page may say', async (t) => {
+  const w = await start(t), ana = await w.person('ana@example.com'), n = async () => (await w.counted()).filter((e) => /^(tab_opened|pressed|agent_setup|setting_changed)$/.test(e.name));
+  await ana.post('used', { name: 'tab_opened', tab: 'relatives', in: 'app' });
+  await ana.post('used', { name: 'pressed', button: 'sign out', in: 'settings' });
+  await ana.post('used', { name: 'agent_setup', step: 'copied address' });
+  for (const x of [{ name: 'tab_opened', tab: 'Rosa', in: 'app' }, { name: 'pressed', button: 'share', in: 'app', who: 'Rosa' }, { name: 'signed_up' }, { name: 'toString' }, {}, { name: 7 }]) assert.equal((await ana.post('used', x)).status, 200);
+  const all = await n();
+  assert.deepEqual(all.map((e) => e.name), ['tab_opened', 'pressed', 'agent_setup']);
+  assert.deepEqual([all[0].properties.tab, all[1].properties.in, all[2].properties.step], ['relatives', 'settings', 'copied address']);
+  assert.ok(all.every((e) => e.profileId && e.profileId === all[0].profileId));
+  // Turned off, or nobody who came in.
+  await ana.post('counted', { on: false }); await ana.post('used', { name: 'tab_opened', tab: 'map', in: 'app' });
+  assert.equal((await w.call('used', { name: 'tab_opened', tab: 'map', in: 'app' })).status, 401);
+  assert.equal((await n()).length, 3);
 });

@@ -35,8 +35,24 @@ export function saveAs(parts: BlobPart[], name: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
 }
 
+type Where = 'app' | 'door' | 'connect' | 'link' | 'file' | 'demo';
+/** Where this page is, for what gets counted. null: nobody is counted here, like on this computer or when we only look at a tree. */
+let where: Where | null = null, signedIn = false;
+/** signed: they came in, so it goes with the number of their account. */
+export const countAs = (now: Where | null, signed = false) => { where = now; signedIn = signed; };
+
 /** Says that something was used. Only what lib/server/usage.js has on its list counts, and never whose tree it was. */
 export function counted(name: string, how: Record<string, string> = {}) {
   if (mem.get('uncounted', false) || (navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl || navigator.doNotTrack === '1') return;
-  try { navigator.sendBeacon('/api/usage/', JSON.stringify({ name, path: location.pathname, ...how })); } catch { /* nobody has to notice */ }
+  try { navigator.sendBeacon(signedIn ? '/api/app/used/' : '/api/usage/', new Blob([JSON.stringify({ name, ...(!signedIn && { path: location.pathname }), ...how })], { type: 'application/json' })); } catch { /* nobody has to notice */ }
 }
+/** The same, for what also happens where nobody is counted. */
+export const used = (name: string, how?: Record<string, string>) => { if (where) counted(name, how); };
+/** A button, by its name in lib/counting.js. inside: another part of the same page, like Settings. */
+export const pressed = (button: string, inside?: string) => { if (where) counted('pressed', { button, in: inside ?? where }); };
+/** How far somebody got with the instructions for connecting an agent. Each step once, or going back and forth would look like more people. */
+const did = new Set<string>();
+export const setup = (step: string, guide?: string) => { const key = `${step} ${guide}`; if (where && !did.has(key)) { did.add(key); counted('agent_setup', { step, ...(guide && { guide }) }); } };
+/** The tab they are on now. The same one again says nothing. */
+let tabWas = '';
+export const tabbed = (tab: string) => { if (where && tab !== tabWas) { tabWas = tab; counted('tab_opened', { tab, in: where }); } };

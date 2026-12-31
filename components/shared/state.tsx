@@ -14,7 +14,7 @@ import { ready } from './parts';
 import type { Family, Lang, NewNote, Note, Person, Picture, Report } from '@/lib/types';
 import { type Did, leave, taken, waiting, type Waiting, type Why } from '@/lib/waiting';
 
-export type View = 'check' | 'tree' | 'people' | 'cousins' | 'map' | 'time' | 'pictures' | 'stories';
+export type View = 'check' | 'tree' | 'relatives' | 'map' | 'pictures' | 'stories';
 type Files = Map<string, Uint8Array<ArrayBuffer>>;
 interface Known { id: string; key: string; owner?: string; title: string }
 /** Who came in on this browser, and how many people the tree in their account has. */
@@ -110,6 +110,8 @@ export const leaveLook = (to: { view?: View; side?: string | null }) => { histor
 export const startFrom = (id: string) => { set({ root: id }); go({ view: 'tree' }); };
 
 export function home() { set({ ...NOTHING, mine: known() }); }
+/** Where this page is, for what gets counted. Only looking at somebody's tree isn't using it. */
+export const countedAs = ({ only, invented, shared: s }: State) => (only ? null : invented ? 'demo' : s ? 'link' : 'file');
 export const another = () => { void taken(); history.pushState(null, '', page()); home(); };
 export const forget = (id: string) => { mem.set('trees', known().filter((x) => x.id !== id)); set({ mine: known() }); };
 const keep = () => { const s = shared(); mem.set('trees', [{ id: s.id, key: s.key, owner: s.owner, title: get().title }, ...known().filter((x) => x.id !== s.id)]); };

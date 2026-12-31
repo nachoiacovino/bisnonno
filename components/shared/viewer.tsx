@@ -1,6 +1,6 @@
 'use client';
 
-import { type FormEvent, type ReactNode, useMemo, useRef, useState } from 'react';
+import { type FormEvent, useMemo, useRef, useState } from 'react';
 import { cn } from 'cn';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -9,18 +9,19 @@ import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/u
 import { Input, Textarea } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Close, Dot, Finder, GRADES, Key, Keys, Leads, Lines, NameButton, Names, OR_FAMILY, Paragraphs, Partly, seatsOf, Small, span, Unsure, Web, Zooms } from '@/components/tree';
+import { Close, Finder, GRADES, Key, Keys, Leads, Lines, NameButton, Names, OR_FAMILY, Paragraphs, Small, Unsure, Web, Zooms } from '@/components/tree';
 import { TreeProvider, type TreeView, useTree } from '@/components/tree/context';
 import { Doubles, MergeWith } from '@/components/tree/doubles';
 import { Fan, type Zoomable } from '@/components/tree/fan';
 import { Born, Died, Doubts, From, imported, Life, paperOf, Papers, Relatives } from '@/components/tree/person';
-import { Album, albumOf, Cards, Look, PageShot, travelsOf } from '@/components/tree/pictures';
+import { Album, albumOf, Cards, Look, PageShot } from '@/components/tree/pictures';
 import { hasMap, MapStage, PlaceList, PlacePanel } from '@/components/tree/places';
 import { AllTalk, type Speaker, TalkAbout, TalkForm } from '@/components/tree/talk';
-import { Timeline } from '@/components/tree/timeline';
+import { RelativesTab } from '@/components/tree/relatives';
+import { dated, Telling, tellingNames } from '@/components/tree/timeline';
 import { Windows } from '@/components/windows';
-import { PHOTOS, typed } from '@/lib/browser';
-import { hasRelatives, relatives } from '@/lib/kin.js';
+import { useExternalSync } from '@/hooks/use-external-sync';
+import { countAs, PHOTOS, pressed, tabbed, typed } from '@/lib/browser';
 import { keyOf, whoIs } from '@/lib/people';
 import { notes as notesIn, plain, reason } from '@/lib/plain.js';
 import { best } from '@/lib/proof.js';
@@ -35,26 +36,31 @@ import { shareNow, Sharing, Suggest } from './share';
 import * as tree from './state';
 
 const words = () => ({ tree: T('Tree', 'Árbol', 'Древо', 'Árvore', 'Stammbaum'), proven: GRADES('proven'), family: GRADES('family'), probable: GRADES('probable'), lead: GRADES('lead') });
-const TABS = (): [tree.View, string][] => [['check', T('Check', 'Revisar', 'Проверка', 'Conferir', 'Prüfen')], ['tree', T('Tree', 'Árbol', 'Древо', 'Árvore', 'Stammbaum')], ['people', T('People', 'Personas', 'Люди', 'Pessoas', 'Personen')], ['cousins', T('Relatives', 'Parientes', 'Родня', 'Parentes', 'Verwandte')], ['map', T('Map', 'Mapa', 'Карта', 'Mapa', 'Karte')], ['time', T('Timeline', 'Tiempo', 'Время', 'Linha do tempo', 'Zeitleiste')], ['pictures', T('Photos', 'Fotos', 'Фото', 'Fotos', 'Fotos')], ['stories', T('Stories', 'Historias', 'Истории', 'Histórias', 'Geschichten')]];
+const TABS = (): [tree.View, string][] => [['check', T('Check', 'Revisar', 'Проверка', 'Conferir', 'Prüfen')], ['tree', T('Tree', 'Árbol', 'Древо', 'Árvore', 'Stammbaum')], ['relatives', T('Relatives', 'Parientes', 'Родня', 'Parentes', 'Verwandte')], ['map', T('Map', 'Mapa', 'Карта', 'Mapa', 'Karte')], ['pictures', T('Photos', 'Fotos', 'Фото', 'Fotos', 'Fotos')], ['stories', tellingNames().stories]];
 const first = (p: Person) => p.name.split(' ')[0];
 
+/** Which tabs have something in them. told: there are stories, and not only dates. */
+function tabsOf(family: Family, check: boolean): Partial<Record<tree.View, boolean>> & { told: boolean } {
+  const told = !!(family.stories ?? family.questions);
+  return { told, check, tree: true, relatives: true, map: hasMap(family), pictures: albumOf(family).length > 0, stories: told || dated(family) };
+}
 /** suggest: this page tells whoever opened a file that it can be kept. The ones for printing or a table don't. check: it also has what to look at in the file. */
 export function Viewer({ family, suggest, check }: { family: Family; suggest: boolean; check: boolean }) {
   const s = useStore(tree.store, (x) => x), me = tree.meIn(s), stage = useRef<HTMLDivElement>(null);
-  const eye = me?.id ?? family.root, relatedTo = useMemo(() => hasRelatives(family as never, eye), [family, eye]);
-  const full: Partial<Record<tree.View, boolean>> = { check, tree: true, people: true, cousins: !!family.branches || relatedTo, map: hasMap(family), time: true, pictures: albumOf(family).length > 0, stories: !!(family.stories ?? family.questions) };
+  const { told, ...full } = tabsOf(family, check), where = tree.countedAs(s);
   const view = full[s.view] ? s.view : 'tree', side = s.side && (/^(all|place )/.test(s.side) || family.people[s.side]) ? s.side : null, spot = side?.startsWith('place ') ? side.slice(6) : null;
-  const known = useMemo<TreeView>(() => ({ family, see: tree.see, place: hasMap(family) ? (at) => tree.go({ view: 'map', side: `place ${at}` }) : undefined, open: tree.openPicture, look: tree.look, title: (x) => plain(x.title, lang) ?? '', says: (x) => x.says }), [family]);
+  const known = useMemo<TreeView>(() => ({ family, see: (id) => { pressed('person'); tree.see(id); }, place: hasMap(family) ? (at) => { pressed('place'); tree.go({ view: 'map', side: `place ${at}` }); } : undefined, open: tree.openPicture, look: (list, i) => { pressed('picture'); tree.look(list, i); }, title: (x) => plain(x.title, lang) ?? '', says: (x) => x.says }), [family]);
   // Inside a picture, going somewhere else closes it for good.
   const inLook = useMemo<TreeView>(() => ({ ...known, see: (id) => tree.leaveLook({ side: id }), place: known.place && ((at) => tree.leaveLook({ view: 'map', side: `place ${at}` })) }), [known]);
   const list = !/^(tree|map)$/.test(view), aside = side === 'all' ? <Comments key="all" /> : spot ? <PlacePanel key={spot} id={spot} close={() => tree.go({ side: null })}>{view === 'map' && <p className="mt-5"><Button variant="plain" onClick={() => tree.go({ side: null })}>{T('All the places', 'Todos los lugares', 'Все места', 'Todos os lugares', 'Alle Orte')}</Button></p>}<TalkOn on={{ what: 'place', id: spot, title: family.places?.[spot]?.name ?? '' }} /></PlacePanel> : side ? <PersonPanel key={side} p={family.people[side]} /> : view === 'map' ? <PlaceList onPick={(id) => tree.go({ side: `place ${id}` })} /> : null;
-  const screen = { check: <Check />, tree: <TreeStage picked={side} />, people: <People />, cousins: <Cousins eye={eye} me={me} />, map: <MapStage picked={spot} onPick={(id) => tree.go({ side: `place ${id}` })} />, time: <Timeline how={me && tree.kinOf} />, pictures: <Album />, stories: <Stories /> }[view];
+  const screen = { check: <Check />, tree: <TreeStage picked={side} />, relatives: <RelativesTab me={me} how={tree.kinOf} ask={s.shared ? () => tree.store.set({ asking: true }) : undefined} twice={tree.canChange(s) && <Doubles how={tree.joiner} className="mt-8" />} />, map: <MapStage picked={spot} onPick={(id) => { pressed('place'); tree.go({ side: `place ${id}` }); }} />, pictures: <Album />, stories: <Telling stories={told ? <Stories /> : null} how={me && tree.kinOf} /> }[view];
+  useExternalSync(() => { countAs(where); tabbed(view); }, [where, view], 'servidor');
   return (
     <TreeProvider value={known}>
       <Tabs value={view} onValueChange={(to) => tree.go({ view: to as tree.View, side: null })} className="group/page grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto]">
         <Bar me={me} />
         <TabsList aria-label={s.title} className="overflow-x-auto border-y border-ink px-1.5 [scrollbar-width:none] phone:px-0">
-          {TABS().map(([k, name]) => full[k] && <TabsTrigger key={k} value={k} onClick={() => { if (k !== view) return; stage.current?.scrollTo(0, 0); tree.go({ view: k, side: null }); }} className="min-h-11 flex-none data-selected:font-semibold data-selected:shadow-[inset_0_-3px_var(--stamp)] phone:flex-[1_0_auto] phone:px-1.5 phone:text-[0.95rem]">{name}</TabsTrigger>)}
+          {TABS().map(([k, name]) => full[k] && <TabsTrigger key={k} value={k} onClick={() => { if (k !== view) return; stage.current?.scrollTo(0, 0); tree.go({ view: k, side: null }); }} className="min-h-11 flex-none data-selected:font-semibold data-selected:shadow-[inset_0_-3px_var(--stamp)] phone:flex-[1_0_auto] phone:px-1.5 phone:text-[0.95rem]">{k === 'stories' && !told ? tellingNames().time : name}</TabsTrigger>)}
         </TabsList>
         <TabsContent key={view} value={view} className={cn('relative grid min-h-0 overflow-hidden', aside ? 'grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] phone:grid-cols-[minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)]', aside && (list ? 'phone:grid-rows-[100%]' : 'phone:grid-rows-[42%_58%]'))}>
           <div ref={stage} className={cn('relative min-h-0 min-w-0', list ? 'overflow-y-auto' : 'grid overflow-hidden')}>
@@ -80,11 +86,11 @@ function Bar({ me }: { me?: Person }) {
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-[1.15rem] pt-2.5 pb-1.5 phone:px-4 phone:pt-2 phone:pb-1">
       <p className="mr-auto font-heading text-[1.6rem] phone:flex-1 phone:text-[1.45rem]">{title}</p>
-      {shared && <Button variant="plain" onClick={() => tree.store.set({ asking: true })}>{me ? T(`You: ${first(me)}`, `Sos ${first(me)}`, `Вы: ${first(me)}`, `Você: ${first(me)}`, `Du: ${first(me)}`) : T('Who are you?', '¿Quién sos?', 'Кто вы?', 'Quem é você?', 'Wer bist du?')}</Button>}
-      {(shared || invented) && <Button variant="plain" onClick={() => tree.go({ side: side === 'all' ? null : 'all' })}>{T('Comments', 'Comentarios', 'Комментарии', 'Comentários', 'Kommentare')}{fresh > 0 && <b className="ml-1.5 inline-block rounded-full bg-seal px-2 text-[0.82rem] text-white">{count(fresh)}</b>}</Button>}
-      {shared?.owner ? <Button onClick={() => openWindow((close) => <Sharing close={close} />)}>{T('Sharing', 'Compartido', 'Доступ', 'Compartilhada', 'Geteilt')}</Button> : !shared && !invented && !only && <Button onClick={() => void shareNow()}>{T('Share with my family', 'Compartir con mi familia', 'Поделиться с семьёй', 'Compartilhar com minha família', 'Mit meiner Familie teilen')}</Button>}
-      {!only && <Button variant="plain" onClick={() => openWindow((close) => <TakeOutThis first="print" close={close} />)}>{T('Print or save', 'Imprimir o guardar', 'Распечатать или сохранить', 'Imprimir ou salvar', 'Drucken oder speichern')}</Button>}
-      {!only && !(invented && location.pathname.includes('/demo')) && <Button variant="plain" className="phone:hidden" onClick={tree.another}>{shared && !shared.owner ? T('Open my own tree', 'Abrir mi propio árbol', 'Открыть своё древо', 'Abrir minha própria árvore', 'Meinen eigenen Stammbaum öffnen') : T('Open another', 'Abrir otro', 'Открыть другое', 'Abrir outra', 'Einen anderen öffnen')}</Button>}
+      {shared && <Button variant="plain" data-press="who are you" onClick={() => tree.store.set({ asking: true })}>{me ? T(`You: ${first(me)}`, `Sos ${first(me)}`, `Вы: ${first(me)}`, `Você: ${first(me)}`, `Du: ${first(me)}`) : T('Who are you?', '¿Quién sos?', 'Кто вы?', 'Quem é você?', 'Wer bist du?')}</Button>}
+      {(shared || invented) && <Button variant="plain" data-press="comments" onClick={() => tree.go({ side: side === 'all' ? null : 'all' })}>{T('Comments', 'Comentarios', 'Комментарии', 'Comentários', 'Kommentare')}{fresh > 0 && <b className="ml-1.5 inline-block rounded-full bg-seal px-2 text-[0.82rem] text-white">{count(fresh)}</b>}</Button>}
+      {shared?.owner ? <Button data-press="share" onClick={() => openWindow((close) => <Sharing close={close} />)}>{T('Sharing', 'Compartido', 'Доступ', 'Compartilhada', 'Geteilt')}</Button> : !shared && !invented && !only && <Button data-press="share" onClick={() => void shareNow()}>{T('Share with my family', 'Compartir con mi familia', 'Поделиться с семьёй', 'Compartilhar com minha família', 'Mit meiner Familie teilen')}</Button>}
+      {!only && <Button variant="plain" data-press="print or excel" onClick={() => openWindow((close) => <TakeOutThis first="print" close={close} />)}>{T('Print or save', 'Imprimir o guardar', 'Распечатать или сохранить', 'Imprimir ou salvar', 'Drucken oder speichern')}</Button>}
+      {!only && !(invented && location.pathname.includes('/demo')) && <Button variant="plain" data-press="open another" className="phone:hidden" onClick={tree.another}>{shared && !shared.owner ? T('Open my own tree', 'Abrir mi propio árbol', 'Открыть своё древо', 'Abrir minha própria árvore', 'Meinen eigenen Stammbaum öffnen') : T('Open another', 'Abrir otro', 'Открыть другое', 'Abrir outra', 'Einen anderen öffnen')}</Button>}
     </div>
   );
 }
@@ -99,7 +105,7 @@ function Foot({ suggest, picked }: { suggest: boolean; picked: boolean }) {
 const Yours = () => (
   <div className="flex items-center gap-x-6 gap-y-2 border-t border-ink bg-sheet py-3 pr-3 pl-[1.15rem] phone:block phone:p-2.5">
     <p className="flex-1 text-soft phone:hidden">{T('Nobody here is real. Press anybody, open the map, write a comment: nothing is kept.', 'Nadie acá es real. Tocá a cualquiera, abrí el mapa, escribí un comentario: no se guarda nada.', 'Все здесь вымышлены. Нажмите на любого, откройте карту, напишите комментарий: ничего не сохранится.', 'Ninguém aqui é real. Toque em qualquer pessoa, abra o mapa, escreva um comentário: nada fica guardado.', 'Niemand hier ist echt. Tippe jemanden an, öffne die Karte, schreib einen Kommentar: Nichts wird gespeichert.')}</p>
-    <a href="/app/" className={buttonVariants({ size: 'big', className: 'text-[1.25rem] phone:w-full' })}>{T('Start your own tree', 'Empezá tu propio árbol', 'Начать своё древо', 'Comece sua própria árvore', 'Beginne deinen eigenen Stammbaum')}</a>
+    <a href="/app/" data-press="start a tree" className={buttonVariants({ size: 'big', className: 'text-[1.25rem] phone:w-full' })}>{T('Start your own tree', 'Empezá tu propio árbol', 'Начать своё древо', 'Comece sua própria árvore', 'Beginne deinen eigenen Stammbaum')}</a>
   </div>
 );
 
@@ -109,7 +115,7 @@ function TreeStage({ picked }: { picked: string | null }) {
   return (
     <section className="relative flex min-h-0 min-w-0 flex-col">
       <Finder family={family} onPick={see} className="z-2 w-[min(16rem,calc(100%-2rem))] flex-none wide:absolute! wide:top-3 wide:left-4 phone:mx-4 phone:mt-3" />
-      {!picked && <Small className="hidden flex-none px-4 pt-2.5 phone:block short:group-has-data-suggest/page:hidden">{T('Press somebody to read about them. Spread two fingers to come closer. In "People" they are all in a list.', 'Tocá a alguien para leer sobre esa persona. Separá dos dedos para acercarte. En "Personas" están todos en una lista.', 'Нажмите на человека, чтобы прочитать о нём. Раздвиньте два пальца, чтобы приблизить. В разделе «Люди» все собраны списком.', 'Toque em alguém para ler sobre a pessoa. Afaste dois dedos para se aproximar. Em "Pessoas" estão todos em uma lista.', 'Tippe jemanden an, um mehr zu lesen. Zieh zwei Finger auseinander, um näher heranzugehen. Unter „Personen“ stehen alle in einer Liste.')}</Small>}
+      {!picked && <Small className="hidden flex-none px-4 pt-2.5 phone:block short:group-has-data-suggest/page:hidden">{T('Press somebody to read about them. Spread two fingers to come closer. In "Relatives" they are all in a list.', 'Tocá a alguien para leer sobre esa persona. Separá dos dedos para acercarte. En "Parientes" están todos en una lista.', 'Нажмите на человека, чтобы прочитать о нём. Раздвиньте два пальца, чтобы приблизить. В разделе «Родня» все собраны списком.', 'Toque em alguém para ler sobre a pessoa. Afaste dois dedos para se aproximar. Em "Parentes" estão todos em uma lista.', 'Tippe jemanden an, um mehr zu lesen. Zieh zwei Finger auseinander, um näher heranzugehen. Unter „Verwandte“ stehen alle in einer Liste.')}</Small>}
       <Fan ref={at} family={family} picked={picked} words={said} grade={graded} onPick={see} className="fan grid min-h-0 min-w-0 flex-1 px-4 pt-16 pb-2 phone:px-1.5 phone:pt-2" />
       <div className={cn('flex flex-none flex-wrap items-end gap-x-6 gap-y-2 pr-3 pb-3 pl-4', picked && 'phone:hidden')}>
         <Keys>
@@ -120,69 +126,6 @@ function TreeStage({ picked }: { picked: string | null }) {
         <Zooms of={at} whole={T('Whole tree', 'Árbol entero', 'Всё древо', 'Árvore inteira', 'Ganzer Stammbaum')} className="ml-auto" />
       </div>
     </section>
-  );
-}
-
-/** A line in a list of people. */
-function PersonRow({ p, children, sign }: { p: Person; children?: ReactNode; sign?: ReactNode }) {
-  const { see } = useTree();
-  return <li className="flex items-center gap-2 border-t"><Button variant="bare" onClick={() => see(p.id)} className="group min-h-12 flex-1 py-1.5"><b className="font-medium group-hover:text-stamp">{p.name}</b> <span className="text-[0.92rem] text-soft">{span(p)}</span>{children}</Button>{sign}</li>;
-}
-const Tag = ({ l }: { l: Link }) => { const said = l.said ?? (l.grade === 'lead' ? 'lead' : null); return said && <Badge variant={said} className="ml-2">{GRADES(said)}</Badge>; };
-
-/** Everybody, by how far back they are. On a phone it's easier to read than the drawing. */
-const age = (g: number) => [T('Where the tree starts', 'Donde empieza el árbol', 'Начало древа', 'Onde a árvore começa', 'Wo der Stammbaum beginnt'), T('Parents', 'Padres', 'Родители', 'Pais', 'Eltern'), T('Grandparents', 'Abuelos', 'Бабушки и дедушки', 'Avós', 'Großeltern'), T('Great-grandparents', 'Bisabuelos', 'Прабабушки и прадедушки', 'Bisavós', 'Urgroßeltern'), T('Great-great-grandparents', 'Tatarabuelos', 'Прапрабабушки и прапрадедушки', 'Trisavós', 'Ururgroßeltern')][g] ?? T(`Ancestors, generation ${g}`, `Antepasados, generación ${g}`, `Предки, ${g}-е поколение`, `Antepassados, geração ${g}`, `Vorfahren, Generation ${g}`);
-function People() {
-  const { family, see } = useTree(), mine = useStore(tree.store, tree.canChange);
-  const { groups, joined, apart } = useMemo(() => {
-    const seen = new Set<string>(), rings: [Person, Link?][][] = [], said = new Map(family.links.filter((l) => l.grade !== 'lead').map((l) => [l.child, l]));
-    for (const s of seatsOf(family)) if (s.id && !seen.has(s.id)) { seen.add(s.id); (rings[s.g] ??= []).push([family.people[s.id], s.link]); }
-    const rest = Object.values(family.people).filter((p) => !seen.has(p.id)), linked = new Set(family.links.flatMap((l) => (l.grade === 'lead' ? [] : [l.child, l.parent])));
-    return { groups: rings, joined: rest.filter((p) => linked.has(p.id)).map((p): [Person, Link?] => [p, said.get(p.id)]), apart: rest.filter((p) => !linked.has(p.id)).map((p): [Person, Link?] => [p]) };
-  }, [family]);
-  const group = (name: string, list: [Person, Link?][], text?: string) => list?.length > 0 && <section key={name} className="mt-10"><h2 className="text-[1.9rem]">{name}</h2>{text && <Small className="mt-1.5">{text}</Small>}<div className="mt-2"><Partly list={list} first={300}>{(part) => <ul>{part.map(([p, l]) => <PersonRow key={p.id} p={p} sign={l && <Tag l={l} />} />)}</ul>}</Partly></div></section>;
-  return (
-    <>
-      <Finder family={family} onPick={see} />
-      {mine && <Doubles how={tree.joiner} className="mt-8" />}
-      {groups.map((g, i) => group(age(i), g))}
-      {group(T('Brothers, sisters and others', 'Hermanos, hermanas y otros', 'Братья, сёстры и другие родные', 'Irmãos, irmãs e outros', 'Geschwister und andere'), joined)}
-      {group(T('Not joined to the tree', 'Sin unir al árbol', 'Не связаны с древом', 'Sem ligação com a árvore', 'Nicht mit dem Stammbaum verbunden'), apart, T('We don\'t know yet if they are family.', 'Todavía no sabemos si son de la familia.', 'Пока не знаем, родня ли это.', 'Ainda não sabemos se são da família.', 'Wir wissen noch nicht, ob sie zur Familie gehören.'))}
-    </>
-  );
-}
-
-type Group = { up: number; tops: string[]; people: { id: string }[] };
-const Branch = ({ b }: { b: Told }) => <Collapsible className="border-t py-2.5"><CollapsibleTrigger>{T('What we know about this branch', 'Qué sabemos de esta rama', 'Что мы знаем об этой ветви', 'O que sabemos deste ramo', 'Was wir über diesen Zweig wissen')}<Unsure sure={b.sure} />{b.sure === 'proven' && <Badge className="ml-2">{GRADES('proven')}</Badge>}</CollapsibleTrigger><CollapsibleContent><Paragraphs text={b.text} /></CollapsibleContent></Collapsible>;
-/** Everybody who isn't an ancestor: brothers and sisters, uncles, cousins. Nearest first, and together with those who come from the same couple. */
-function Cousins({ eye, me }: { eye: string | null; me?: Person }) {
-  const { family, see } = useTree(), { side } = travelsOf(family), shared = useStore(tree.store, (s) => s.shared), limit = family.branches ? Infinity : 40;
-  const { groups, branches, left } = useMemo(() => {
-    const all = relatives(family as never, eye) as unknown as Group[], alone = new Set(family.branches), known = new Map<Group, Told[]>();
-    for (const g of all) { const refs = new Set(g.tops.map((id) => keyOf(family.people[id]))), mine = [...alone].filter((b) => b.people.some((x) => refs.has(x))); known.set(g, mine); for (const b of mine) alone.delete(b); }
-    return { groups: all, branches: known, left: [...alone] };
-  }, [family, eye]);
-  const row = ({ id }: { id: string }) => { const p = family.people[id], how = tree.kinOf(p); return <PersonRow key={id} p={p}>{how && <span className="block font-heading text-[1.05rem] text-soft italic">{how}</span>}</PersonRow>; };
-  const couple = (g: Group) => {
-    const hue = side.get(g.tops[0]), more = g.people.slice(12);
-    return (
-      <div key={g.tops.join()} className="mt-6">
-        <h3 className="mb-1.5 text-[1.3rem]">{hue !== undefined && <Dot side={hue} />}<Names people={g.tops.map((id) => family.people[id])} see={see} and className="no-underline" /></h3>
-        {branches.get(g)?.map((b) => <Branch key={b.title} b={b} />)}
-        <ul>{g.people.slice(0, 12).map(row)}</ul>
-        {more.length > 0 && <Collapsible><CollapsibleTrigger className="border-t py-2.5">{T(`${count(more.length)} more`, `${count(more.length)} más`, `Ещё ${count(more.length)}`, `mais ${count(more.length)}`, `${count(more.length)} weitere`)}</CollapsibleTrigger><CollapsibleContent><Partly list={more} first={60}>{(part) => <ul>{part.map(row)}</ul>}</Partly></CollapsibleContent></Collapsible>}
-      </div>
-    );
-  };
-  const NEAR = [T('Brothers, sisters and their children', 'Hermanos y sobrinos', 'Братья, сёстры и их дети', 'Irmãos e sobrinhos', 'Geschwister und ihre Kinder'), T('Uncles, aunts and cousins', 'Tíos y primos', 'Дяди, тёти и двоюродные', 'Tios e primos', 'Onkel, Tanten, Cousins und Cousinen'), T('From the same great-grandparents', 'De los mismos bisabuelos', 'От общих прабабушек и прадедушек', 'Dos mesmos bisavós', 'Von denselben Urgroßeltern'), T('From the same great-great-grandparents', 'De los mismos tatarabuelos', 'От общих прапрабабушек и прапрадедушек', 'Dos mesmos trisavós', 'Von denselben Ururgroßeltern')];
-  const far = groups.filter((g) => g.up > 4), farther = far.reduce((n, g) => n + g.people.length, 0), section = 'mt-10 first:mt-0';
-  return (
-    <>
-      {!me && shared && <p className="mb-6">{T('Say who you are and we\'ll tell you how each one is related to you.', 'Decinos quién sos y te contamos qué es cada uno tuyo.', 'Скажите, кто вы, и мы покажем, кем вам приходится каждый.', 'Diga quem você é e contamos o que cada um é seu.', 'Sag, wer du bist, und wir zeigen dir, wie ihr verwandt seid.')} <Button variant="plain" onClick={() => tree.store.set({ asking: true })}>{T('Who are you?', '¿Quién sos?', 'Кто вы?', 'Quem é você?', 'Wer bist du?')}</Button></p>}
-      {NEAR.map((name, i) => { const list = groups.filter((g) => g.up === i + 1); return list.length > 0 && <section key={name} className={section}><h2 className="text-[1.9rem]">{name}</h2><Partly list={list} first={limit}>{(part) => part.map(couple)}</Partly></section>; })}
-      {far.length > 0 && <section className={section}><h2 className="text-[1.9rem]">{T('Further back', 'Más atrás', 'Дальше вглубь', 'Mais atrás', 'Weiter zurück')}</h2><Collapsible><CollapsibleTrigger className="py-2.5">{T(`${count(farther)} relatives`, `${count(farther)} parientes`, `Родственников: ${count(farther)}`, `${count(farther)} parentes`, `${count(farther)} Verwandte`)}</CollapsibleTrigger><CollapsibleContent><Partly list={far} first={limit}>{(part) => part.map(couple)}</Partly></CollapsibleContent></Collapsible></section>}
-      {left.length > 0 && <section className={section}><h2 className="text-[1.9rem]">{T('Other branches', 'Otras ramas', 'Другие ветви', 'Outros ramos', 'Andere Zweige')}</h2>{left.map((b) => <div key={b.title} className="mt-6"><h3 className="mb-1.5 text-[1.3rem]">{b.title}</h3><Branch b={b} /></div>)}</section>}
-    </>
   );
 }
 
@@ -234,7 +177,7 @@ function PersonPanel({ p }: { p: Person }) {
       {talks && <><h3 className="mt-6 mb-2 text-[1.3rem]">{T('What the family says', 'Lo que cuenta la familia', 'Что рассказывает семья', 'O que a família conta', 'Was die Familie erzählt')}</h3><Talk p={p} /></>}
       {shared?.owner && <PhotoOf p={p} />}
       {mine && <p className="mt-4"><MergeWith p={p} how={tree.joiner} /></p>}
-      {p.id !== root && <p className="mt-6"><Button variant="plain" onClick={() => tree.startFrom(p.id)}>{T('Start the tree from here', 'Empezar el árbol desde acá', 'Показать древо от этого человека', 'Começar a árvore daqui', 'Stammbaum hier beginnen')}</Button></p>}
+      {p.id !== root && <p className="mt-6"><Button variant="plain" data-press="start from here" onClick={() => tree.startFrom(p.id)}>{T('Start the tree from here', 'Empezar el árbol desde acá', 'Показать древо от этого человека', 'Começar a árvore daqui', 'Stammbaum hier beginnen')}</Button></p>}
     </>
   );
 }

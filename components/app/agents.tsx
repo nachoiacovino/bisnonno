@@ -10,9 +10,11 @@ import { DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Small } from '@/components/tree';
 import { useExternalSync } from '@/hooks/use-external-sync';
+import { used } from '@/lib/browser';
 import { type AppSaid, inApp as T, moment } from '@/lib/say';
 import { useStore } from '@/lib/store';
 import { openWindow } from '@/lib/windows';
+import { Searches } from './app';
 import { Said as Message } from './chat';
 import { Section } from './section';
 import { Start } from './start';
@@ -53,7 +55,7 @@ export function Tick({ on, work, about, children }: { on: boolean; work: (on: bo
 }
 
 export function Agents({ inTab = false }: { inTab?: boolean }) {
-  const [list, again] = useList(async () => { const { agents } = await api<{ agents: Agent[] }>('/api/agents'); app.set({ s: { ...kept(), agents: agents.length } }); return agents; }), [busy, setBusy] = useState<string>(), name = T('Your agents', 'Tus agentes', 'Ваши агенты');
+  const [list, again] = useList(async () => { const { agents } = await api<{ agents: Agent[] }>('/api/agents'); app.set({ s: { ...kept(), agents: agents.length } }); return agents; }), [busy, setBusy] = useState<string>(), name = T('Your AI', 'Tu IA', 'Ваш ИИ');
   const all = (
     <>
       <Small className={cn(inTab && 'mt-1.5')}>{T('Claude, ChatGPT, Codex, Cursor and others can research for you and keep this tree up to date, by the same rules.', 'Claude, ChatGPT, Codex, Cursor y otros pueden investigar por vos y mantener este árbol al día, con las mismas reglas.', 'Claude, ChatGPT, Codex, Cursor и другие могут искать за вас и обновлять это древо по тем же правилам.')}</Small>
@@ -63,19 +65,19 @@ export function Agents({ inTab = false }: { inTab?: boolean }) {
         <div key={a.id} className="border-t py-3 first-of-type:mt-2">
           <p><b className="font-semibold">{a.name}</b> <span className="text-[0.9rem] text-soft">({a.host === 'this computer' ? T('on a computer', 'en una computadora', 'на компьютере') : a.host})</span></p>
           <Small className="mt-1">{a.can.includes('write') ? T('Reads and changes', 'Lee y cambia', 'Читает и изменяет') : T('Only reads', 'Solo lee', 'Только читает')}{a.can.includes('family') && T(', also the family\'s page', ', también la página de la familia', ', а также страницу для семьи')}. {a.used ? `${T('Last used', 'Último uso', 'Последний раз')}: ${moment(a.used)}` : T('Not used yet', 'Todavía no se usó', 'Ещё не использовался')}</Small>
-          {a.can.includes('write') && <Tick on={a.can.includes('prove')} work={(prove) => api('/api/allow', { id: a.id, prove })} about={T('Only when you tell it that you read the document. It can also take that back when you tell it that it is wrong. You can undo both.', 'Solo cuando le decís que leíste el documento. También puede dejar de darlo por probado cuando le decís que está mal. Podés deshacer las dos cosas.', 'Только когда вы скажете ему, что прочитали документ. Он может и снять подтверждение, если вы скажете, что это ошибка. И то и другое можно отменить.')}>{T('It can mark a parent as proven for me', 'Puede dar a un padre o madre por probado por mí', 'Может отмечать родителя как подтверждённого за меня')}</Tick>}
-          <Button variant="plain" className="mt-2" disabled={busy === a.id} onClick={() => { setBusy(a.id); void api('/api/disconnect', { id: a.id }).catch(() => {}).then(again).then(() => setBusy(undefined)); }}>{T('Disconnect', 'Desconectar', 'Отключить')}</Button>
+          {a.can.includes('write') && <Tick on={a.can.includes('prove')} work={(prove) => { used('setting_changed', { what: 'agent can prove', to: prove ? 'on' : 'off' }); return api('/api/allow', { id: a.id, prove }); }} about={T('Only when you tell it that you read the document. It can also take that back when you tell it that it is wrong. You can undo both.', 'Solo cuando le decís que leíste el documento. También puede dejar de darlo por probado cuando le decís que está mal. Podés deshacer las dos cosas.', 'Только когда вы скажете ему, что прочитали документ. Он может и снять подтверждение, если вы скажете, что это ошибка. И то и другое можно отменить.')}>{T('It can mark a parent as proven for me', 'Puede dar a un padre o madre por probado por mí', 'Может отмечать родителя как подтверждённого за меня')}</Tick>}
+          <Button variant="plain" data-press="disconnect" className="mt-2" disabled={busy === a.id} onClick={() => { setBusy(a.id); void api('/api/disconnect', { id: a.id }).catch(() => {}).then(again).then(() => setBusy(undefined)); }}>{T('Disconnect', 'Desconectar', 'Отключить')}</Button>
         </div>
       ))}
-      {!inTab && <p className="mt-1.5"><Button variant="plain" onClick={() => openWindow((close) => <AgentGuide close={close} />)}>{T('How to connect one', 'Cómo conectar uno', 'Как подключить')}</Button></p>}
-      <p className="mt-2"><Button variant="plain" onClick={() => openWindow((close) => <Changes close={close} />)}>{T('See what changed, and undo it', 'Ver qué cambió, y deshacerlo', 'Посмотреть и отменить изменения')}</Button></p>
+      {!inTab && <p className="mt-1.5"><Button variant="plain" data-press="how to connect" onClick={() => openWindow((close) => <AgentGuide close={close} />)}>{T('How to connect one', 'Cómo conectar uno', 'Как подключить')}</Button></p>}
+      <p className="mt-2"><Button variant="plain" data-press="what changed" onClick={() => openWindow((close) => <Changes close={close} />)}>{T('See what changed, and undo it', 'Ver qué cambió, y deshacerlo', 'Посмотреть и отменить изменения')}</Button></p>
     </>
   );
   return inTab ? <div><h2 className="text-[1.9rem]">{name}</h2>{all}</div> : <Section name={name}>{all}</Section>;
 }
 
 function AgentGuide({ close }: { close: () => void }) {
-  return <><DialogTitle>{T('Connect your agent', 'Conectar tu agente', 'Подключить агента')}</DialogTitle><Steps /><DialogFooter><Button onClick={close}>{t.close}</Button></DialogFooter></>;
+  return <><DialogTitle>{T('Connect your AI', 'Conectar tu IA', 'Подключить ИИ')}</DialogTitle><Steps /><DialogFooter><Button onClick={close}>{t.close}</Button></DialogFooter></>;
 }
 /** Where the chat is on a computer. Here the person works with their own agent, so this says how to connect it, and who already is. */
 export function AgentTab() {
@@ -84,9 +86,10 @@ export function AgentTab() {
   return (
     <>
       {n > 0 && <Agents key={n} inTab />}
-      <h2 className={cn('text-[1.9rem]', n > 0 && 'mt-10')}>{n > 0 ? T('Connect another one', 'Conectar otro', 'Подключить ещё одного') : T('Connect your agent', 'Conectá tu agente', 'Подключите агента')}</h2>
+      <h2 className={cn('text-[1.9rem]', n > 0 && 'mt-10')}>{n > 0 ? T('Connect another one', 'Conectar otro', 'Подключить ещё одного') : T('Connect your AI', 'Conectá tu IA', 'Подключите ИИ')}</h2>
       {!n && <p className="mt-2 text-soft">{T('Claude, ChatGPT, Codex, Cursor and others can research for you and keep this tree up to date, by the same rules.', 'Claude, ChatGPT, Codex, Cursor y otros pueden investigar por vos y mantener este árbol al día, con las mismas reglas.', 'Claude, ChatGPT, Codex, Cursor и другие могут искать за вас и обновлять это древо по тем же правилам.')}</p>}
       <Steps />
+      <Searches />
       {!!chat?.length && <Collapsible className="mt-10"><CollapsibleTrigger className="py-1">{T('Your conversation from before', 'Tu conversación de antes', 'Ваш прежний разговор')}</CollapsibleTrigger><CollapsibleContent><div className="mt-3">{chat.map((m, i) => <Message key={i} m={m} />)}</div></CollapsibleContent></Collapsible>}
     </>
   );
@@ -97,7 +100,7 @@ function Changes({ close }: { close: () => void }) {
   return (
     <>
       <DialogTitle>{T('What changed', 'Qué cambió', 'Что изменилось')}</DialogTitle>
-      <Small className="mt-2 mb-3">{T('Everything you and your agents changed, newest first.', 'Todo lo que cambiaron vos y tus agentes, lo más nuevo primero.', 'Всё, что изменили вы и ваши агенты, сначала новое.')}</Small>
+      <Small className="mt-2 mb-3">{T('Everything you and your AI changed, newest first.', 'Todo lo que cambiaron vos y tu IA, lo más nuevo primero.', 'Всё, что изменили вы и ваш ИИ, сначала новое.')}</Small>
       {typeof list === 'string' && <p>{list}</p>}{!list && '…'}
       {Array.isArray(list) && (list.length ? list.map((c) => <ChangeRow key={c.id} c={c} again={again} />) : <p>{T('Nothing yet.', 'Todavía nada.', 'Пока ничего.')}</p>)}
       <DialogFooter><Button onClick={close}>{t.close}</Button></DialogFooter>
@@ -111,7 +114,7 @@ function ChangeRow({ c, again }: { c: Change; again: () => Promise<void> }) {
     <div className={cn('border-t py-3', c.undone && 'opacity-60')}>
       <p><b className="font-semibold">{c.by === 'the person' ? T('You', 'Vos', 'Вы') : c.by}</b>: {did ? T(...did) : c.what} <span className="text-[0.9rem] text-soft">{moment(c.at)}</span></p>
       {c.about && <Small className="mt-1">{c.about}</Small>}
-      {c.undone ? <Small className="mt-1">{T('Undone', 'Deshecho', 'Отменено')}</Small> : c.can && <p className="mt-1"><Button variant="plain" size="sm" disabled={busy} onClick={undo}>{T('Undo', 'Deshacer', 'Отменить')}</Button> <span role="alert" className="text-[0.9rem] text-soft">{said}</span></p>}
+      {c.undone ? <Small className="mt-1">{T('Undone', 'Deshecho', 'Отменено')}</Small> : c.can && <p className="mt-1"><Button variant="plain" data-press="undo" size="sm" disabled={busy} onClick={undo}>{T('Undo', 'Deshacer', 'Отменить')}</Button> <span role="alert" className="text-[0.9rem] text-soft">{said}</span></p>}
     </div>
   );
 }

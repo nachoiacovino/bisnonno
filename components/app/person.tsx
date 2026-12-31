@@ -76,14 +76,14 @@ export function PersonPanel({ p, Comments }: { p: Person; Comments?: ComponentTy
       <Life p={p} />
       <Papers list={papers} shot={(s) => <Page s={s} />} kind={(x) => (x.told_by || x.kind === 'web' || x.kind === 'memory') && <Small className="mb-1.5">{(t.kind as Record<string, string>)[x.kind]}{x.told_by && `. ${t.said}: ${x.told_by}`}</Small>} />
       {/* What only matters to whoever is checking the tree stays folded, so it doesn't get in the way of reading. */}
-      {solid.length > 0 && <Collapsible key={String(solid.some((l) => asksAbout(l)))} id="checks" className="my-5 border-t pt-2.5" defaultOpen={solid.some((l) => asksAbout(l))}><CollapsibleTrigger className="py-1">{word('sure', lang)}</CollapsibleTrigger><CollapsibleContent>{solid.map((l) => <Parent key={l.parent} l={l} />)}</CollapsibleContent></Collapsible>}
+      {solid.length > 0 && <Collapsible key={String(solid.some((l) => asksAbout(l)))} id="checks" className="my-5 border-t pt-2.5" defaultOpen={solid.some((l) => asksAbout(l))}><CollapsibleTrigger data-press="sources and proof" className="py-1">{word('sure', lang)}</CollapsibleTrigger><CollapsibleContent>{solid.map((l) => <Parent key={l.parent} l={l} />)}</CollapsibleContent></Collapsible>}
       <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <Input ref={pick} type="file" accept={PHOTOS} hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) go(setPhoto(p.id, f)); e.currentTarget.value = ''; }} />
-        <Button variant="plain" onClick={() => pick.current?.click()}>{p.photo ? t.photoNew : t.photo}</Button>
-        {p.photo && <Button variant="plain" onClick={() => go(setPhoto(p.id, null))}>{t.photoOff}</Button>}
-        <MergeWith p={p} how={joiner} />
+        <Button variant="plain" data-press="add photo" onClick={() => pick.current?.click()}>{p.photo ? t.photoNew : t.photo}</Button>
+        {p.photo && <Button variant="plain" data-press="remove photo" onClick={() => go(setPhoto(p.id, null))}>{t.photoOff}</Button>}
+        <span data-press="same person"><MergeWith p={p} how={joiner} /></span>
       </p>
-      {p.id !== family.root && <p className="mt-3"><Button variant="plain" onClick={() => go(api('/api/root', { id: p.id }))}>{t.rootHere}</Button></p>}
+      {p.id !== family.root && <p className="mt-3"><Button variant="plain" data-press="start from here" onClick={() => go(api('/api/root', { id: p.id }))}>{t.rootHere}</Button></p>}
     </>
   );
 }

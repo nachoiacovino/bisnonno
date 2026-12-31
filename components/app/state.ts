@@ -1,6 +1,7 @@
 // What the app knows and what can be done with it, on this computer or on the website. The screens are next to this.
 import { GRADES } from '@/components/tree/bits';
-import { ask, asUrl, bytes, isTree, shrink } from '@/lib/browser';
+import { ask, asUrl, bytes, isTree, pressed, shrink, used } from '@/lib/browser';
+import { PROBLEMS } from '@/lib/counting.js';
 import { plain } from '@/lib/plain.js';
 import { sureOf } from '@/lib/proof.js';
 import { lang, sayIn } from '@/lib/say';
@@ -15,7 +16,8 @@ export interface Account { mode?: 'plan' | 'key' | null; email?: string; planRef
 /** The family's link, as the account keeps it. */
 export interface FamilyLink { id: string; key: string; owner: string; title: string; /** The app's, when they made it. */ lang?: string; /** What the link opens in. */ reads?: string; pics?: Record<string, string>; version?: number; whole?: boolean }
 export interface Kept { demo?: boolean; folder?: string; account: Account; busy: boolean; family: Family; chat: Message[]; log: Looked[]; share?: FamilyLink | null; version?: number; agents?: number }
-export type Tab = 'chat' | 'tree' | 'map' | 'time' | 'pictures' | 'stories' | 'todo' | 'log' | 'family';
+/** chat: the conversation on this computer, and the person's own agent on the website. family: what the family wrote, which opens from the top. */
+export type Tab = 'chat' | 'tree' | 'relatives' | 'map' | 'pictures' | 'stories' | 'todo' | 'family';
 export type Code = Error & { code?: string };
 
 /** What changes between this computer and the website. */
@@ -76,6 +78,7 @@ export async function api<V = Record<string, unknown>>(path: string, body?: unkn
 export async function answered(path: string) { const r = await ask(host.at(path)); if (!r.ok) throw new Error(String(r.status)); return r; }
 export function trouble(e: unknown) {
   const { code = '', message } = e as Code;
+  used('problem_shown', { what: PROBLEMS.includes(code) ? code : 'another' });
   set({ waiting: false });
   if (/usage_limit_exceeded|insufficient_quota/.test(code)) return set({ live: null, limit: true });
   set({ note: (t.errors as Record<string, string>)[code] ?? plain(message, lang) ?? null, ...(get().s && toChat()) });
@@ -83,8 +86,9 @@ export function trouble(e: unknown) {
 export const go = (work: Promise<unknown>) => { void work.catch(trouble); };
 
 export const turn = (tab: Tab) => set({ tab, picked: null, spot: null, look: null });
-export const see = (id: string | null) => set({ tab: 'tree', picked: id, look: null });
-export const toMap = (spot: string | null) => set({ tab: 'map', spot, look: null });
+/** In the list of relatives they open next to it. From anywhere else, in the tree. */
+export const see = (id: string | null) => { if (id) pressed('person'); set({ tab: get().tab === 'relatives' ? 'relatives' : 'tree', picked: id, look: null }); };
+export const toMap = (spot: string | null) => { if (spot) pressed('place'); set({ tab: 'map', spot, look: null }); };
 
 /** Parents that an agent thinks the person can prove now, or should look at again. */
 export const waitingFor = (f: Family) => f.links.filter((l) => asksAbout(l));
@@ -98,7 +102,7 @@ export const asPicture = (s: Source): Picture => ({ paper: s.id, page: s.page, m
 export async function bringTree(f: File, replace = false) {
   closeAll();
   set({ asks: null, found: null });
-  if (!isTree(f)) return set({ note: t.wrongFile });
+  if (!isTree(f)) { used('problem_shown', { what: 'wrong file' }); return set({ note: t.wrongFile }); }
   if (kept().family.root && !replace) return set({ asks: f });
   set({ note: t.bringing, ...toChat() });
   try {

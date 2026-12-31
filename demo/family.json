@@ -1,7 +1,7 @@
 {
   "version": 1,
   "root": "p1",
-  "next": 90,
+  "next": 110,
   "people": {
     "p1": {
       "id": "p1",
@@ -448,6 +448,106 @@
       },
       "living": false,
       "sources": []
+    },
+    "p90": {
+      "id": "p90",
+      "name": "Vito Bianchetti",
+      "sex": "M",
+      "birth": {
+        "date": "1899-06-02",
+        "place": "Montefinto",
+        "at": "l42",
+        "sources": [
+          "s97"
+        ]
+      },
+      "death": {
+        "date": "1971",
+        "place": "Santos",
+        "at": "l94",
+        "sources": [
+          "s96"
+        ]
+      },
+      "living": false,
+      "sources": [],
+      "life": [
+        {
+          "id": "e99",
+          "what": "IMMI",
+          "date": "about 1921",
+          "place": "Santos",
+          "at": "l94",
+          "sources": [
+            "s96"
+          ]
+        }
+      ]
+    },
+    "p91": {
+      "id": "p91",
+      "name": "Elena Bianchetti",
+      "sex": "F",
+      "birth": {
+        "date": "1928",
+        "place": "Santos",
+        "at": "l94",
+        "sources": [
+          "s96"
+        ]
+      },
+      "death": {
+        "date": "2009",
+        "place": "Santos",
+        "at": "l94",
+        "sources": [
+          "s96"
+        ]
+      },
+      "living": false,
+      "sources": []
+    },
+    "p92": {
+      "id": "p92",
+      "name": "Beatriz Bianchetti",
+      "sex": "F",
+      "living": true,
+      "sources": []
+    },
+    "p93": {
+      "id": "p93",
+      "name": "Assunta Serra",
+      "sex": "F",
+      "birth": {
+        "date": "about 1875",
+        "place": "Montefinto",
+        "at": "l42",
+        "sources": [
+          "s96"
+        ]
+      },
+      "death": {
+        "date": "about 1950",
+        "place": "Newark",
+        "at": "l95",
+        "sources": [
+          "s96"
+        ]
+      },
+      "living": false,
+      "sources": [],
+      "life": [
+        {
+          "id": "e100",
+          "what": "IMMI",
+          "date": "about 1902",
+          "place": "Newark",
+          "at": "l95",
+          "sources": [
+            "s96"
+          ]
+        }
+      ]
     }
   },
   "links": [
@@ -647,6 +747,60 @@
       "grade": "lead",
       "why": "Another Nicola, from the next town and five years older. The marriage file gives no age for the father, so we can't rule him out yet.",
       "sources": []
+    },
+    {
+      "child": "p90",
+      "parent": "p13",
+      "grade": "probable",
+      "why": "His birth record names both parents.",
+      "sources": [
+        "s97"
+      ]
+    },
+    {
+      "child": "p90",
+      "parent": "p14",
+      "grade": "probable",
+      "why": "His birth record names both parents.",
+      "sources": [
+        "s97"
+      ]
+    },
+    {
+      "child": "p91",
+      "parent": "p90",
+      "grade": "probable",
+      "why": "Aunt Beatriz remembers them, and nobody has looked for the papers yet.",
+      "sources": [
+        "s96"
+      ]
+    },
+    {
+      "child": "p92",
+      "parent": "p8",
+      "grade": "probable",
+      "why": "Aunt Beatriz remembers them, and nobody has looked for the papers yet.",
+      "sources": [
+        "s24"
+      ]
+    },
+    {
+      "child": "p92",
+      "parent": "p9",
+      "grade": "probable",
+      "why": "Aunt Beatriz remembers them, and nobody has looked for the papers yet.",
+      "sources": [
+        "s24"
+      ]
+    },
+    {
+      "child": "p93",
+      "parent": "p19",
+      "grade": "probable",
+      "why": "Aunt Beatriz remembers them, and nobody has looked for the papers yet.",
+      "sources": [
+        "s96"
+      ]
     }
   ],
   "sources": {
@@ -733,6 +887,19 @@
       "title": "What Clara remembers of Ramón",
       "says": "Grandpa Ramón was from Bilbao. He came to Buenos Aires around 1920, on his own.",
       "told_by": "Clara"
+    },
+    "s96": {
+      "id": "s96",
+      "kind": "memory",
+      "title": "What Aunt Beatriz remembers of the cousins",
+      "says": "Nonno's brother Vito went to Santos, in Brazil, around 1921. His daughter Elena wrote to us every Christmas until 2009. Nonna Filomena had a sister, Assunta, who went to Newark.",
+      "told_by": "Aunt Beatriz"
+    },
+    "s97": {
+      "id": "s97",
+      "kind": "record",
+      "title": "Birth of Vito Bianchetti, Montefinto, 1899, act 12",
+      "says": "Vito, figlio di Antonio Bianchetti, bracciale, e di Filomena Serra."
     }
   },
   "tasks": [
@@ -812,6 +979,22 @@
       "at": [
         40.634,
         14.603
+      ]
+    },
+    "l94": {
+      "id": "l94",
+      "name": "Santos, Brazil",
+      "at": [
+        -23.96,
+        -46.33
+      ]
+    },
+    "l95": {
+      "id": "l95",
+      "name": "Newark, United States",
+      "at": [
+        40.735,
+        -74.17
       ]
     }
   },
@@ -971,6 +1154,26 @@
       "id": "q82",
       "title": "Does anybody have a photo of Pasquale and Rosa?",
       "text": "There isn't a single one in the tree. Look in the box with the Christmas things."
+    }
+  ],
+  "branches": [
+    {
+      "id": "b98",
+      "title": "The Bianchettis of Santos",
+      "text": "Pasquale's younger brother Vito left Montefinto about three years before he did, and went to Santos instead of Buenos Aires.\n\nHis daughter Elena wrote every Christmas. The letters stopped in 2009, and nobody knows if she had children. The next thing to look for is Vito's marriage in Santos.",
+      "people": [
+        "p13",
+        "p14"
+      ],
+      "places": [
+        "l42",
+        "l94"
+      ],
+      "sure": "probable",
+      "sources": [
+        "s96",
+        "s97"
+      ]
     }
   ]
 }

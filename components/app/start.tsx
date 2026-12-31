@@ -31,9 +31,9 @@ function WithFile({ back }: { back: () => void }) {
       <Back to={back} />
       <h1 className={h1}>{T('Bring your tree', 'Traé tu árbol', 'Загрузите древо')}</h1>
       <p className="mt-3">{T('Most programs can save a tree as a GEDCOM file. It ends in .ged, or comes inside a .zip.', 'Casi todos los programas guardan el árbol en un archivo GEDCOM. Termina en .ged, o viene en un .zip.', 'Почти любая программа может сохранить древо в файл GEDCOM. Он заканчивается на .ged или лежит внутри .zip.')}</p>
-      <p className="mt-5"><Bring variant="default" size="big">{T('Choose the file', 'Elegir el archivo', 'Выбрать файл')}</Bring></p>
+      <p className="mt-5" data-press="choose file"><Bring variant="default" size="big">{T('Choose the file', 'Elegir el archivo', 'Выбрать файл')}</Bring></p>
       <h2 className="mt-9 text-[1.5rem]">{T('Where do I get the file?', '¿De dónde saco el archivo?', 'Где взять файл?')}</h2>
-      {FROM().map((x) => <Collapsible key={x.name} className="mt-2"><CollapsibleTrigger className="py-1"><b className="font-semibold">{x.name}</b></CollapsibleTrigger><CollapsibleContent><p>{x.how}</p><p className="mt-1.5"><Web href={x.help}>{T('Their own instructions', 'Sus instrucciones', 'Их инструкция')}</Web> · <Web href={programPath(x.id)[lang === 'es' ? 'es' : 'en']}>{T('Step by step', 'Paso a paso', 'Пошагово (на английском)')}</Web></p></CollapsibleContent></Collapsible>)}
+      {FROM().map((x) => <Collapsible key={x.name} className="mt-2"><CollapsibleTrigger data-press="where is my file" className="py-1"><b className="font-semibold">{x.name}</b></CollapsibleTrigger><CollapsibleContent><p>{x.how}</p><p className="mt-1.5"><Web href={x.help}>{T('Their own instructions', 'Sus instrucciones', 'Их инструкция')}</Web> · <Web href={programPath(x.id)[lang === 'es' ? 'es' : 'en']}>{T('Step by step', 'Paso a paso', 'Пошагово (на английском)')}</Web></p></CollapsibleContent></Collapsible>)}
       <Collapsible className="mt-2"><CollapsibleTrigger className="py-1"><b className="font-semibold">{T('Another program', 'Otro programa', 'Другая программа')}</b></CollapsibleTrigger><CollapsibleContent><p>{T('Look for "Export" or "GEDCOM" in its menus.', 'Buscá "Exportar" o "GEDCOM" en sus menús.', 'Поищите в меню «Экспорт» или «GEDCOM».')}</p></CollapsibleContent></Collapsible>
     </>
   );
@@ -87,9 +87,9 @@ export function Next({ Share }: { Share: ComponentType }) {
   return (
     <aside aria-label={T('What comes next', 'Qué sigue', 'Что дальше')} className="flex flex-wrap items-center gap-x-1 gap-y-0 border-b bg-sheet px-[1.15rem] py-1 text-[0.95rem] phone:px-2">
       <b className="px-2 font-semibold">{T('Next:', 'Ahora:', 'Дальше:')}</b>
-      {!agents && <Button variant="plain" className="px-2 py-2" onClick={() => app.set({ tab: 'chat' })}>{T('Connect your AI', 'Conectá tu IA', 'Подключите ИИ')}</Button>}
+      {!agents && <Button variant="plain" className="px-2 py-2" data-press="next connect" onClick={() => app.set({ tab: 'chat' })}>{T('Connect your AI', 'Conectá tu IA', 'Подключите ИИ')}</Button>}
       {!shared && <span className="[&_button]:px-2 [&_button]:underline [&_button]:underline-offset-[0.2em]"><Share /></span>}
-      <Button variant="icon" size="sm" aria-label={t.close} className="ml-auto" onClick={() => { mem.set('next-closed', true); setClosed(true); }}>×</Button>
+      <Button variant="icon" size="sm" aria-label={t.close} data-press="next close" className="ml-auto" onClick={() => { mem.set('next-closed', true); setClosed(true); }}>×</Button>
     </aside>
   );
 }

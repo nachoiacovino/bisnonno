@@ -32,7 +32,7 @@ codex mcp add bisnonno -- node "$PWD/bin/bisnonno.js" --mcp
 
 **Don't want to install anything?** Two parts of it are also on bisnonno.com:
 
-- [The app](https://bisnonno.com/app/), for working on a tree with your own agent. *Your agent* has the steps for each one. There your tree is stored on our server, and no AI reads it unless you connect one.
+- [The app](https://bisnonno.com/app/), for working on a tree with your own agent. *Your AI* has the steps for each one. There your tree is stored on our server, and no AI reads it unless you connect one.
 - [The page to share a tree](https://bisnonno.com/tree/), for looking at one you already have, and showing it to your family. It also has a map, pictures and stories when the file brings them. Opening and printing need no account, and the file stays in your browser. The link for your family needs a free account, which stores the tree the same way as the app. Your family doesn't need one.
 
 ## When your family reads another language
@@ -52,7 +52,7 @@ AI is good at finding somebody with the right name who isn't your ancestor. So s
 
 ## When a paper isn't online
 
-It writes the letter for you: to the town hall or the archive, in their language, with a translation and the address, and it says where the address comes from. Under *For you*, open it in your email, copy it, or ask your own agent to send it. An agent has to show it to you first. What you sent waits there until they answer.
+It writes the letter for you: to the town hall or the archive, in their language, with a translation and the address, and it says where the address comes from. Under *To do*, open it in your email, copy it, or ask your own agent to send it. An agent has to show it to you first. What you sent waits there until they answer.
 
 ## Sites it doesn't open
 

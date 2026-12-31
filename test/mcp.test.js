@@ -9,9 +9,10 @@ import { diff, rev, still, undo } from '../lib/changes.js';
 import { Family } from '../lib/family.js';
 import { toGedcom } from '../lib/gedcom.js';
 import { fromGedcom } from '../lib/import.js';
-import { gather, savePlace, saveEvent, saveWords, translate } from '../lib/more.js';
+import { gather, remove, savePlace, saveEvent, saveWords, translate } from '../lib/more.js';
 import { TOOLS } from '../lib/tools.js';
 import { standing, sureOf } from '../lib/proof.js';
+import { withoutLiving } from '../lib/vault.js';
 
 const folder = () => mkdtempSync(join(tmpdir(), 'bis-mcp-')), PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
@@ -165,12 +166,12 @@ test('the download brings back what happened, where, and the stories', () => {
   savePlace(f, { name: 'Montefinto', lat: -40.5, lon: 15.7 });
   saveEvent(f, { person: rosa, what: 'marriage', date: '1905', partner: nico, sources: [bea] });
   saveEvent(f, { person: rosa, what: 'Opened a bakery', date: '1910', text: 'With an oven\nof stone', sure: 'probable' });
-  saveWords(f, { what: 'story', title: 'Bread', text: 'Rosa baked.', sources: [bea] }); saveWords(f, { what: 'story', title: 'About Luna Viva', text: 'x', sources: [bea] }); saveWords(f, { what: 'branch', title: 'The Provas', text: 'Many.', people: [rosa] });
+  saveWords(f, { what: 'story', title: 'Bread', text: 'Rosa baked.', sources: [bea] }); saveWords(f, { what: 'story', title: 'About Luna Viva', text: 'x', sources: [bea] }); saveWords(f, { what: 'branch', title: 'The Provas', text: 'Many.', people: [rosa], places: [savePlace(f, { name: 'Portoprova', lat: 41, lon: 16 }).place.id] });
   translate(f, 'es', [{ from: 'Rosa baked.', to: 'Rosa horneaba.' }]);
   const ged = toGedcom(f.data), { data } = fromGedcom(Buffer.from(ged)), by = (n) => Object.values(data.people).find((p) => p.name === n), r = by('Rosa Prova');
   assert.doesNotMatch(ged, /Luna|Aunt|Bea/);
   assert.deepEqual([data.places[r.birth.at].at, data.sources[r.birth.sources[0]].title, r.life.map((e) => [e.what, e.date, e.text, e.sure])], [[-40.5, 15.7], 'Act 12', [['MARR', '1905', undefined, undefined], ['Opened a bakery', '1910', 'With an oven\nof stone', 'probable']]]);
-  assert.deepEqual([by('Nicola Finto').life[0].with, data.stories.map((x) => x.title), data.branches[0].people.length, data.said.es['Rosa baked.']], [r.ref, ['Bread'], 1, 'Rosa horneaba.']);
+  assert.deepEqual([by('Nicola Finto').life[0].with, data.stories.map((x) => x.title), data.branches[0].people.length, data.branches[0].places.map((l) => data.places[l].name), data.said.es['Rosa baked.']], [r.ref, ['Bread'], 1, ['Portoprova'], 'Rosa horneaba.']);
   assert.ok(luna);
 });
 
@@ -194,4 +195,18 @@ test('translations go in by key, and never lose a year', () => {
   assert.equal(fromGedcom(Buffer.from(`${toGedcom(f.data).replace(/0 TRLR\s*$/, '')}0 _SAID pt\n1 FROM Bread\n1 TO Pão\n0 TRLR`)).data.said?.pt?.Bread, 'Pão');
   translate(f, 'de', [{ from: 'Bread', to: '' }]);
   assert.ok(!('Bread' in f.data.said.de) && story.text === 'Rosa baked in 1910.' && rosa);
+});
+
+test('a branch says where its people went, and forgets a place that is taken away', () => {
+  const f = new Family(folder()), rosa = f.savePerson({ name: 'Rosa Prova' }).id, [a, b] = ['Montefinto', 'Portoprova'].map((name, i) => savePlace(f, { name, lat: 40 + i, lon: 15 }).place.id);
+  const x = saveWords(f, { what: 'branch', title: 'The Provas', text: 'Many.', people: [rosa], places: [a, b, a] }), now = () => f.data.branches[0].places;
+  assert.deepEqual(now(), [a, b]);
+  assert.throws(() => saveWords(f, { what: 'branch', id: x.id, places: ['l999'] }), /no place l999/);
+  // Changing something else leaves them, and the family gets those pins too.
+  saveWords(f, { what: 'branch', id: x.id, title: 'The Provas of Montefinto' });
+  assert.deepEqual([now(), Object.keys(withoutLiving(f.data).places)], [[a, b], [a, b]]);
+  remove(f, 'place', a);
+  assert.deepEqual(now(), [b]);
+  saveWords(f, { what: 'branch', id: x.id, places: [] });
+  assert.equal(now(), undefined);
 });

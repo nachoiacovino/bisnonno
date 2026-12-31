@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useExternalSync } from '@/hooks/use-external-sync';
-import { TREES } from '@/lib/browser';
+import { useCounting } from '@/hooks/use-counting';
+import { countAs, TREES } from '@/lib/browser';
 import { sayIn, T } from '@/lib/say';
 import { useStore } from '@/lib/store';
 import type { Lang } from '@/lib/types';
@@ -27,6 +28,7 @@ const Problem = dynamic(() => import('./found').then((m) => m.Problem), { ssr: f
 /** demo: the page is the invented family, and nothing else can be opened. */
 export function TreePage({ lang, header, intro, footer, then, demo = false, children }: { lang: Lang; header: ReactNode; intro: ReactNode; footer: ReactNode; then?: 'print' | 'sheet' | 'check'; demo?: boolean; children?: ReactNode }) {
   sayIn(lang);
+  useCounting();
   const raw = useStore(tree.store, (s) => s.raw), root = useStore(tree.store, (s) => s.root), family = tree.familyOf({ raw, root }), [dropping, setDropping] = useState(false);
   const read = async (f: File) => {
     const had = !!family, r = await tree.load(f);
@@ -38,7 +40,7 @@ export function TreePage({ lang, header, intro, footer, then, demo = false, chil
     else if (had) openWindow((close) => <Problem text={r.problem} close={close} />);
   };
   const sample = async () => { await tree.tryIt(false, then === 'check'); if (then === 'check') tree.land('check'); }, sampled = useEffectEvent(() => { void sample(); });
-  const wake = useEffectEvent(() => { if (demo) void tree.tryIt(true); else void tree.wake(lang).then(async (x) => { if (x === 'apart') await (await import('./share')).shareApart(); }); }), dropped = useEffectEvent((f: File) => { void read(f); });
+  const wake = useEffectEvent(() => { countAs(demo ? 'demo' : 'file'); if (demo) void tree.tryIt(true); else void tree.wake(lang).then(async (x) => { if (x === 'apart') await (await import('./share')).shareApart(); }); }), dropped = useEffectEvent((f: File) => { void read(f); });
   useExternalSync(() => {
     const over = (e: DragEvent) => { e.preventDefault(); setDropping(true); }, out = (e: DragEvent) => { if (!e.relatedTarget) setDropping(false); };
     const drop = (e: DragEvent) => { e.preventDefault(); setDropping(false); const f = e.dataTransfer?.files[0]; if (f) dropped(f); };
@@ -77,11 +79,11 @@ function Ways({ dropping, read, sample }: { dropping: boolean; read: (f: File) =
     <div className={cn('mount mt-12 max-w-2xl bg-card p-7 shadow-[0_1px_3px_var(--shade)] [--corner-out:-0.4rem] [--corner-size:2rem] sm:p-10', dropping && 'outline-2 outline-stamp')}>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         {/* A label opens the file window by itself, also before the page is ready. */}
-        <Label variant="button">
+        <Label variant="button" data-press="choose file">
           {T('Choose my file', 'Elegir mi archivo', 'Выбрать файл', 'Escolher meu arquivo', 'Meine Datei auswählen')}
           <Input id="file" type="file" accept={TREES} className="sr-only!" onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) read(f); e.currentTarget.value = ''; }} />
         </Label>
-        <Button id="sample" variant="plain" onClick={sample}>{T('Look at an invented family', 'Mirar una familia inventada', 'Посмотреть вымышленную семью', 'Ver uma família inventada', 'Eine erfundene Familie ansehen')}</Button>
+        <Button id="sample" data-press="invented family" variant="plain" onClick={sample}>{T('Look at an invented family', 'Mirar una familia inventada', 'Посмотреть вымышленную семью', 'Ver uma família inventada', 'Eine erfundene Familie ansehen')}</Button>
       </div>
       <p className="mt-3 text-soft">{T('A GEDCOM file, .ged or .zip. You can also drop it here.', 'Un archivo GEDCOM, .ged o .zip. También podés soltarlo acá.', 'Файл GEDCOM: .ged или .zip. Его можно и перетащить сюда.', 'Um arquivo GEDCOM, .ged ou .zip. Você também pode soltá-lo aqui.', 'Eine GEDCOM-Datei, .ged oder .zip. Du kannst sie auch hierher ziehen.')}</p>
       <p role="alert" className="mt-3 font-semibold text-stamp">{problem}</p>

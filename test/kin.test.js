@@ -63,3 +63,8 @@ test('relatives are grouped by the ancestors they share, nearest first', () => {
   assert.equal(new Set(all).size, all.length);
   for (const x of ['me', 'dad', 'old', 'kid', 'Stranger', 'Inlaw']) assert.ok(!all.includes(x), x);
 });
+
+test('when nobody says if it is a man or a woman, we don\'t guess', () => {
+  const f = { people: Object.fromEntries(['nonna', 'mum', 'x', 'me', 'y'].map((id) => [id, { id, name: id }])), links: [['mum', 'nonna'], ['x', 'nonna'], ['me', 'mum'], ['y', 'x']].map(([child, parent]) => ({ child, parent, grade: 'probable' })) };
+  assert.deepEqual([relation(f, 'me', 'x', 'es'), relation(f, 'me', 'y', 'es'), relation(f, 'me', 'x', 'pt')], ['tu tío o tía', 'tu primo o prima', 'seu tio ou tia']);
+});

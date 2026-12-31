@@ -9,6 +9,9 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Small } from '@/components/tree/bits';
 import { useExternalSync } from '@/hooks/use-external-sync';
+import { useCounting } from '@/hooks/use-counting';
+import { counted, countAs } from '@/lib/browser';
+import { agentOf } from '@/lib/counting.js';
 import { inApp as T, sayIn } from '@/lib/say';
 import type { Lang } from '@/lib/types';
 import { lang as chosen } from '@/lib/words.js';
@@ -31,6 +34,13 @@ export default function Connect() {
     document.documentElement.lang = chosen;
     void ask<Question>().then((x) => { setQ(x); setStep(x.asked ? 'question' : 'old'); }, (e: unknown) => { console.error(e); setStep('broken'); });
   }, [], 'servidor');
+  useCounting();
+  // Whoever starts from their agent and stops here is somebody who wanted to connect it.
+  useExternalSync(() => {
+    if (step === 'asking') return;
+    countAs('connect', !!q.email);
+    if (step !== 'no') counted('agent_question', { step: step === 'question' ? (q.email ? 'asked' : 'sign in first') : ({ old: 'expired', broken: 'failed', yes: 'done' } as const)[step], agent: agentOf(q.asked?.name) });
+  }, [step, q], 'servidor');
   if (step === 'asking') return <DoorPage>{null}</DoorPage>;
   if (step === 'question' && q.asked) return <DoorPage><Asks asked={q.asked} email={q.email} shared={q.shared} done={setStep} /></DoorPage>;
   if (step === 'broken') return <DoorPage><h1 className={h1}>{T('It didn\'t work', 'No funcionó', 'Не получилось')}</h1><p>{T('Try again in a minute.', 'Probá en un minuto.', 'Попробуйте через минуту.')}</p></DoorPage>;

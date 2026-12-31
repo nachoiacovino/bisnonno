@@ -39,13 +39,13 @@ function Buttons({ x, ready }: { x: Task; ready: boolean }) {
   const letter = x.kind === 'letter', mail = ready && (!letter || !!x.to), g = letter && mail ? gmail(x) : null, finish = x.done ? t.undone : x.sent ? T('They answered', 'Contestaron', 'Ответ пришёл') : t.done;
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      {mail && <a href={mailto(x)} className={buttonVariants({ variant: letter ? 'default' : 'line' })}>{T('Open in my email', 'Abrir en mi email', 'Открыть в моей почте')}</a>}
-      {ready && !letter && <Web href={whatsapp(x)}>WhatsApp</Web>}
-      {g && <Web href={g}>Gmail</Web>}
-      {x.url && !x.sent && <Web href={x.url}>{t.openSite}</Web>}
-      {ready && <CopyButton value={x.message ?? ''}>{letter ? T('Copy the text', 'Copiar el texto', 'Скопировать текст') : undefined}</CopyButton>}
-      {ready && <Button variant="plain" onClick={() => set(x, { sent: true })}>{T('I sent it', 'Ya lo envié', 'Отправлено')}</Button>}
-      {(!ready || !letter) && <Button variant="plain" onClick={() => set(x, { done: !x.done })}>{finish}</Button>}
+      {mail && <a data-press="email it" href={mailto(x)} className={buttonVariants({ variant: letter ? 'default' : 'line' })}>{T('Open in my email', 'Abrir en mi email', 'Открыть в моей почте')}</a>}
+      {ready && !letter && <span data-press="email it"><Web href={whatsapp(x)}>WhatsApp</Web></span>}
+      {g && <span data-press="email it"><Web href={g}>Gmail</Web></span>}
+      {x.url && !x.sent && <span data-press="open site"><Web href={x.url}>{t.openSite}</Web></span>}
+      {ready && <span data-press="copy letter"><CopyButton value={x.message ?? ''}>{letter ? T('Copy the text', 'Copiar el texto', 'Скопировать текст') : undefined}</CopyButton></span>}
+      {ready && <Button variant="plain" data-press="i sent it" onClick={() => set(x, { sent: true })}>{T('I sent it', 'Ya lo envié', 'Отправлено')}</Button>}
+      {(!ready || !letter) && <Button variant="plain" data-press="task done" onClick={() => set(x, { done: !x.done })}>{finish}</Button>}
       {x.sent && !x.done && <Button variant="plain" onClick={() => set(x, { sent: false })}>{T('I didn\'t send it', 'No lo envié', 'Я не отправлял')}</Button>}
     </div>
   );
@@ -65,7 +65,7 @@ export function Request({ x }: { x: Task }) {
       {!x.done && x.kind === 'open' && <Small className="mb-2">{t.back}</Small>}
       <Buttons x={x} ready={ready} />
       {ready && letter && host.online && (
-        <Collapsible className="mt-2"><CollapsibleTrigger className="py-1">{T('Let your AI send it', 'Que lo envíe tu IA', 'Пусть отправит ваш ИИ')}</CollapsibleTrigger><CollapsibleContent>
+        <Collapsible className="mt-2"><CollapsibleTrigger data-press="let ai send it" className="py-1">{T('Let your AI send it', 'Que lo envíe tu IA', 'Пусть отправит ваш ИИ')}</CollapsibleTrigger><CollapsibleContent>
           <p>{T('If your email is connected to it, tell it:', 'Si tiene conectado tu email, decile:', 'Если к нему подключена ваша почта, напишите ему:')}</p>
           <Code text={T(`Send the letter ${x.id} from my Bisnonno list with my email. Show me the final text first.`, `Enviá la carta ${x.id} de mi lista de Bisnonno con mi email. Primero mostrame el texto final.`, `Отправь письмо ${x.id} из моего списка в Bisnonno с моей почты. Сначала покажи мне готовый текст.`)} />
         </CollapsibleContent></Collapsible>

@@ -2,6 +2,7 @@
 
 // The app on the website: coming in with Google, seeing what an agent changed far away, and the family's link and comments.
 import { type FormEvent, useMemo, useState } from 'react';
+import { cn } from 'cn';
 import { Button } from '@/components/ui/button';
 import { DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { Input, NativeSelect } from '@/components/ui/input';
@@ -9,8 +10,9 @@ import { Label } from '@/components/ui/label';
 import { Names, Small } from '@/components/tree';
 import { AllTalk, type Speaker, TalkAbout } from '@/components/tree/talk';
 import { Copy, Sure } from '@/components/windows';
+import { useCounting } from '@/hooks/use-counting';
 import { useExternalSync } from '@/hooks/use-external-sync';
-import { asUrl, bytes, IN_X, mem, saveAs, shrink } from '@/lib/browser';
+import { asUrl, bytes, countAs, IN_X, mem, pressed, saveAs, shrink, used } from '@/lib/browser';
 import { REPO } from '@/lib/config';
 import { unzip } from '@/lib/import.js';
 import { whoIs } from '@/lib/people';
@@ -42,13 +44,13 @@ const readsIn = (s: FamilyLink) => [s.reads, s.lang].find(isLang) ?? lang;
 const linkTo = (s: FamilyLink, more?: { owner: boolean }) => open(s).link(location.origin + PAGES[readsIn(s)], more);
 // No dots: the site sends anything that looks like a file somewhere else.
 export const at = (path: string) => { const [p, q] = path.split('?'); return `/api/app/${p.replace(/^\/(api\/)?/, '').replace('.', '-')}/${q ? `?${q}` : ''}`; };
-const failed = () => T('It didn\'t work. Try again in a minute.', 'No funcionó. Probá en un minuto.', 'Не получилось. Попробуйте через минуту.');
+const failed = () => { used('problem_shown', { what: 'failed' }); return T('It didn\'t work. Try again in a minute.', 'No funcionó. Probá en un minuto.', 'Не получилось. Попробуйте через минуту.'); };
 
 /** Kept as plain text by an earlier version. */
 const readBefore = () => { try { return localStorage.getItem('bisnonno-read') ?? ''; } catch { return ''; } };
 /** The family's side: what they wrote, and the link once it's open. why: what to say at the door. */
 const ours = createStore<{ notes: Note[]; read: string; door: boolean; why?: string }>({ notes: [], read: mem.get('read-at', readBefore()), door: false });
-let family: Shared | null = null, sharing = false, version = 0, empty = false;
+let family: Shared | null = null, sharing = false, version = 0, empty = false, came = false;
 
 /** An agent works far away and nobody tells this page, so it looks for itself. */
 async function look() {
@@ -136,7 +138,7 @@ async function sync() {
 const host: Host = {
   online: true, at,
   did(path) { if (/\/(check|task|root|photo|undo|merge|apart)$/.test(path)) void heard({ type: 'account' }); },
-  failed(e) { if (e.code !== 'enter') return false; ours.set({ door: true }); return true; },
+  failed(e) { if (e.code !== 'enter') return false; countAs('door'); ours.set({ door: true }); return true; },
   changed() {
     const s = kept();
     // A tree shared in another language says what its family speaks, until somebody chooses.
@@ -148,6 +150,7 @@ const host: Host = {
     version = s.version ?? 0;
     // What they chose goes for the pages too, on every device they come in from.
     if ((s.account.counted === false) !== mem.get('uncounted', false)) mem.set('uncounted', s.account.counted === false);
+    if (!came) { came = true; countAs('app', true); used('app_opened', { tree: Object.keys(s.family.people).length ? 'yes' : 'no', agent: s.agents ? 'yes' : 'no', link: s.share ? 'yes' : 'no' }); }
     // Whoever opens the address for agents in a browser lands here.
     if (location.hash === '#agents') { history.replaceState(null, '', location.pathname); app.set({ tab: 'chat' }); }
     // And whoever comes from the email about a comment lands on it.
@@ -187,7 +190,7 @@ function Share({ title: called, close }: { title?: string; close: () => void }) 
       <Small className="mt-3">{T('They see the tree with its scans, photos and stories, and where you looked. Living people show only their name and photo. Your chat and your to-do list are never included.', 'Ven el árbol con sus documentos, fotos e historias, y dónde buscaste. De la gente viva se ve solo el nombre y la foto. Tu chat y tus pendientes nunca van.', 'Видно древо с документами, фото и историями и то, где вы искали. О живых видны только имя и фото. Ваш чат и список дел никто не увидит.')}</Small>
       <p className="mt-3"><Label htmlFor="sh-t">{T('Name of the tree', 'Nombre del árbol', 'Название древа')}</Label><Input id="sh-t" maxLength={80} value={name} onInput={(e: FormEvent<HTMLInputElement>) => setName(e.currentTarget.value)} /></p>
       <Small role="alert" className="mt-2">{said}</Small>
-      <DialogFooter><Button variant="plain" onClick={close}>{T('Not now', 'Ahora no', 'Не сейчас')}</Button><Button disabled={busy} onClick={() => void make()}>{T('Create the link', 'Crear el enlace', 'Создать ссылку')}</Button></DialogFooter>
+      <DialogFooter><Button variant="plain" onClick={close}>{T('Not now', 'Ahora no', 'Не сейчас')}</Button><Button data-press="make link" disabled={busy} onClick={() => void make()}>{T('Create the link', 'Crear el enlace', 'Создать ссылку')}</Button></DialogFooter>
     </>
   );
 }
@@ -199,7 +202,7 @@ function Reads({ share }: { share: FamilyLink }) {
   const pick = async (l: Lang) => { setTo(l); setSaid(''); try { await keep({ ...(kept().share ?? share), reads: l }); } catch (e) { console.error(e); setSaid(failed()); } };
   return (
     <>
-      <Copy key={to} value={linkTo({ ...share, reads: to })} />
+      <div data-press="copy link"><Copy key={to} value={linkTo({ ...share, reads: to })} /></div>
       <p className="mt-2 flex items-center gap-3"><Label htmlFor="sh-l" className="flex-none">{T('They read it in', 'Lo leen en', 'На каком языке')}</Label><NativeSelect id="sh-l" value={to} onChange={(e) => void pick(e.currentTarget.value as Lang)}>{Object.entries(LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</NativeSelect></p>
       <Small role="alert" className="mt-1">{said}</Small>
       {/* With nothing translated into the language of the app, the tree is most likely written in it. */}
@@ -207,7 +210,7 @@ function Reads({ share }: { share: FamilyLink }) {
         <div className="mt-3 bg-ground px-3.5 py-3">
           <p>{ready ? T(`${count(left)} of your ${count(of)} texts aren't in ${name} yet. Your family reads those as you have them.`, `${count(left)} de tus ${count(of)} textos todavía no están en ${name}. Tu familia los lee como los tenés.`, `Ещё не переведено текстов: ${count(left)} из ${count(of)} (${name}). Семья увидит их так, как они записаны у вас.`)
             : T(`The page speaks ${name}, but your notes, stories and documents aren't translated yet. Your family reads them as you have them.`, `La página habla ${name}, pero tus notas, historias y documentos todavía no están traducidos. Tu familia los lee como los tenés.`, `Сама страница переведена (${name}), а ваши заметки, истории и документы пока нет. Семья увидит их так, как они записаны у вас.`)}</p>
-          <p className="mt-2">{s?.agents ? T('Your AI can translate them. Tell it:', 'Tu IA puede traducirlos. Decile:', 'Ваш ИИ может их перевести. Напишите ему:') : T('Connect your AI under "Your agent" and it can translate them. Tell it:', 'Conectá tu IA en "Tu agente" y puede traducirlos. Decile:', 'Подключите свой ИИ в разделе «Ваш агент», и он сможет их перевести. Напишите ему:')}</p>
+          <p className="mt-2">{s?.agents ? T('Your AI can translate them. Tell it:', 'Tu IA puede traducirlos. Decile:', 'Ваш ИИ может их перевести. Напишите ему:') : T('Connect your AI under "Your AI" and it can translate them. Tell it:', 'Conectá tu IA en "Tu IA" y puede traducirlos. Decile:', 'Подключите свой ИИ в разделе «Ваш ИИ», и он сможет их перевести. Напишите ему:')}</p>
           <Code text={T(`Translate everything my family can't read yet in my Bisnonno tree into ${name}.`, `Traducí al ${name} todo lo que mi familia todavía no puede leer en mi árbol de Bisnonno.`, `Переведи всё, что моя семья пока не может прочитать в моём древе в Bisnonno. Язык: ${name}.`)} />
         </div>
       )}
@@ -225,7 +228,7 @@ function Links({ close }: { close: () => void }) {
   return (
     <>
       <DialogTitle>{t.shared}</DialogTitle>
-      <p className="mt-3">{T('Send this to your family. What they write shows up under "Family", and we email you.', 'Mandale esto a tu familia. Lo que escriban aparece en "Familia", y te avisamos por email.', 'Отправьте это семье. То, что они напишут, появится в разделе «Семья», и мы сообщим вам по почте.')}</p>
+      <p className="mt-3">{T('Send this to your family. What they write shows up under "Comments", and we email you.', 'Mandale esto a tu familia. Lo que escriban aparece en "Comentarios", y te avisamos por email.', 'Отправьте это семье. То, что они напишут, появится в разделе «Комментарии», и мы сообщим вам по почте.')}</p>
       <Reads share={share} />
       <Small className="mt-3">{T('Whoever gets it can pass it on.', 'Quien lo recibe lo puede reenviar.', 'Тот, кто её получит, может переслать её дальше.')}</Small>
       {offer && (
@@ -235,7 +238,7 @@ function Links({ close }: { close: () => void }) {
           <p className="mt-2.5"><Button variant="line" disabled={busy} onClick={() => void take()}>{offer === 'gather' ? T('Bring everything here', 'Traer todo acá', 'Перенести всё сюда') : T('Show them too', 'Mostrarlos también', 'Показать и их')}</Button> <span role="alert" className="ml-2 text-[0.9rem] text-soft">{said}</span></p>
         </div>
       )}
-      <DialogFooter><Sure ask={T('Delete the link and the comments? Press again', '¿Borrar el enlace y los comentarios? Tocá de nuevo', 'Удалить ссылку и комментарии? Нажмите ещё раз')} work={end}>{T('Stop sharing', 'Dejar de compartir', 'Закрыть доступ')}</Sure><Button onClick={close}>{T('Done', 'Listo', 'Готово')}</Button></DialogFooter>
+      <DialogFooter><span data-press="stop sharing"><Sure ask={T('Delete the link and the comments? Press again', '¿Borrar el enlace y los comentarios? Tocá de nuevo', 'Удалить ссылку и комментарии? Нажмите ещё раз')} work={end}>{T('Stop sharing', 'Dejar de compartir', 'Закрыть доступ')}</Sure></span><Button onClick={close}>{T('Done', 'Listo', 'Готово')}</Button></DialogFooter>
     </>
   );
 }
@@ -261,7 +264,7 @@ function FamilyTab() {
       {here.length > 0 && <Small className="mb-3">{T('Already here: ', 'Ya entraron: ', 'Уже здесь: ')}<Names people={here} see={see} /></Small>}
       {!!agents && wait && <div className="mb-4 bg-sheet px-3.5 py-3"><p>{T('Your AI can go through these with you, and fix the tree:', 'Tu IA puede repasarlos con vos, y corregir el árbol:', 'Ваш ИИ может разобрать их вместе с вами и исправить древо:')}</p><Code text={T('Read what my family wrote in Bisnonno, and let\'s fix what\'s wrong.', 'Leé lo que escribió mi familia en Bisnonno, y corrijamos lo que esté mal.', 'Прочитай, что написала моя семья в Bisnonno, и давай исправим ошибки.')} /></div>}
       <AllTalk notes={notes} by={by} empty={<p className="mb-4">{share ? T('Nobody has written yet. Whoever opens the link says who they are, and can comment on anybody.', 'Todavía no escribió nadie. Quien abre el enlace dice quién es, y puede comentar sobre cualquiera.', 'Пока никто не написал. Каждый, кто откроет ссылку, говорит, кто он, и может написать о ком угодно.') : T('Share the tree and your family can tell you what they know about each person, and what is wrong.', 'Compartí el árbol y tu familia puede contarte lo que sabe de cada persona, y qué está mal.', 'Поделитесь древом, и семья расскажет, что знает о каждом и где ошибки.')}</p>} />
-      {root && <p className="mt-5"><Button variant={notes.length ? 'line' : undefined} onClick={() => shareNow()}>{share ? T('See the link', 'Ver el enlace', 'Показать ссылку') : t.share}</Button></p>}
+      {root && <p className="mt-5"><Button variant={notes.length ? 'line' : undefined} data-press="share" onClick={() => shareNow()}>{share ? T('See the link', 'Ver el enlace', 'Показать ссылку') : t.share}</Button></p>}
     </>
   );
 }
@@ -271,14 +274,16 @@ function AboutThem({ p }: { p: Person }) {
 }
 const extras: Extras = {
   useFresh: () => useStore(ours, (x) => x.notes.filter((n) => n.at > x.read && n.is !== 'me' && !n.own).length),
-  Top: function Top() { const share = useStore(app, (x) => x.s?.share), root = useStore(app, (x) => x.s?.family.root); return root && <Button variant="nav" onClick={() => shareNow()}>{share ? t.shared : t.share}</Button>; },
-  More: function More() { const share = useStore(app, (x) => x.s?.share); return share && <li><a href={linkTo(share, { owner: true })} target="_blank" className="underline underline-offset-[0.2em] hover:text-stamp">{T('See it as your family does', 'Verlo como tu familia', 'Посмотреть, как видит семья')}</a></li>; },
+  Top: function Top() { const share = useStore(app, (x) => x.s?.share), root = useStore(app, (x) => x.s?.family.root); return root && <Button variant="nav" data-press="share" className={cn(share && 'phone:hidden')} onClick={() => shareNow()}>{share ? t.shared : <><span className="phone:hidden">{t.share}</span><span className="hidden phone:inline">{T('Share', 'Compartir', 'Поделиться')}</span></>}</Button>; },
+  More: function More() { const share = useStore(app, (x) => x.s?.share); return share && <li><a data-press="see as family" href={linkTo(share, { owner: true })} target="_blank" className="underline underline-offset-[0.2em] hover:text-stamp">{T('See it as your family does', 'Verlo como tu familia', 'Посмотреть, как видит семья')}</a></li>; },
   Family: FamilyTab,
   Comments: AboutThem,
   Agent: AgentTab,
   Account,
   Settings: AccountSettings,
 };
+/** Counted once it's kept, so turning the counting off is the last thing that isn't said. */
+const noted = async (what: string, on: boolean, work: Promise<unknown>) => { await work; used('setting_changed', { what, to: on ? 'on' : 'off' }); };
 async function choose(what: { mailed?: boolean; counted?: boolean }, path: string, on: boolean) {
   await api(path, { on });
   if (what.counted !== undefined) mem.set('uncounted', !on);
@@ -288,7 +293,7 @@ async function choose(what: { mailed?: boolean; counted?: boolean }, path: strin
 function Account() {
   const [busy, setBusy] = useState(false), [said, setSaid] = useState('');
   const out = async () => { setBusy(true); setSaid(''); try { await api('/api/leave', {}); location.href = homePage(); } catch (e) { console.error(e); setBusy(false); setSaid(failed()); } };
-  return <Section name={T('Account', 'Cuenta', 'Аккаунт')}><SignedIn busy={busy} out={() => void out()}><b className="font-semibold">{kept().account.email}</b></SignedIn><p role="alert" className="text-[0.9rem] font-semibold text-stamp not-empty:mt-2">{said}</p></Section>;
+  return <Section name={T('Account', 'Cuenta', 'Аккаунт')}><SignedIn busy={busy} out={() => { pressed('sign out', 'settings'); void out(); }}><b className="font-semibold">{kept().account.email}</b></SignedIn><p role="alert" className="text-[0.9rem] font-semibold text-stamp not-empty:mt-2">{said}</p></Section>;
 }
 function AccountSettings() {
   const { counted, mailed } = kept().account;
@@ -299,12 +304,12 @@ function AccountSettings() {
     <>
       <Agents />
       <Section name={T('Emails and your data', 'Avisos y tus datos', 'Письма и ваши данные')}>
-        <Tick on={mailed !== false} work={(on) => choose({ mailed: on }, '/api/mailed', on)} about={T('One email, until you look. It never says who wrote or what.', 'Un solo email, hasta que lo mires. Nunca dice quién escribió ni qué.', 'Одно письмо, пока вы не заглянете. В нём не сказано, кто написал и что.')}>{T('Email me when my family writes', 'Avisarme por email cuando mi familia escribe', 'Сообщать по почте, когда пишет семья')}</Tick>
-        <Tick on={counted !== false} work={(on) => choose({ counted: on }, '/api/counted', on)} about={T('Things like "a tree came in". Never names or what is in your tree.', 'Cosas como "entró un árbol". Nunca nombres ni lo que hay en tu árbol.', 'Например, «загружено древо». Никаких имён и ничего из самого древа.')}>{T('Count what I use, to make Bisnonno better', 'Contar lo que uso, para mejorar Bisnonno', 'Учитывать, чем я пользуюсь, чтобы улучшать Bisnonno')}</Tick>
-        <p className="mt-3"><Download work={async () => saveAs([await (await answered('/api/all.json')).text()], 'bisnonno.json', 'application/json')}>{T('Download everything we keep about you', 'Descargar todo lo que guardamos de vos', 'Скачать всё, что мы о вас храним')}</Download></p>
+        <Tick on={mailed !== false} work={(on) => noted('emails', on, choose({ mailed: on }, '/api/mailed', on))} about={T('One email, until you look. It never says who wrote or what.', 'Un solo email, hasta que lo mires. Nunca dice quién escribió ni qué.', 'Одно письмо, пока вы не заглянете. В нём не сказано, кто написал и что.')}>{T('Email me when my family writes', 'Avisarme por email cuando mi familia escribe', 'Сообщать по почте, когда пишет семья')}</Tick>
+        <Tick on={counted !== false} work={(on) => noted('counting', on, choose({ counted: on }, '/api/counted', on))} about={T('Things like "opened the map". Never names or what is in your tree.', 'Cosas como "abrió el mapa". Nunca nombres ni lo que hay en tu árbol.', 'Например, «открыта карта». Никаких имён и ничего из самого древа.')}>{T('Count what I use, to make Bisnonno better', 'Contar lo que uso, para mejorar Bisnonno', 'Учитывать, чем я пользуюсь, чтобы улучшать Bisnonno')}</Tick>
+        <p className="mt-3"><Download press="download everything" work={async () => saveAs([await (await answered('/api/all.json')).text()], 'bisnonno.json', 'application/json')}>{T('Download everything we keep about you', 'Descargar todo lo que guardamos de vos', 'Скачать всё, что мы о вас храним')}</Download></p>
       </Section>
       <Section name={T('Delete account', 'Borrar la cuenta', 'Удаление аккаунта')}>
-        <p><Sure ask={T('This can\'t be undone. Press again to delete everything', 'No se puede deshacer. Tocá de nuevo para borrar todo', 'Отменить это нельзя. Нажмите ещё раз, чтобы удалить всё')} work={forget}>{T('Delete my account and everything in it', 'Borrar mi cuenta y todo lo que tiene', 'Удалить мой аккаунт и всё, что в нём есть')}</Sure></p>
+        <p data-press="delete account"><Sure ask={T('This can\'t be undone. Press again to delete everything', 'No se puede deshacer. Tocá de nuevo para borrar todo', 'Отменить это нельзя. Нажмите ещё раз, чтобы удалить всё')} work={forget}>{T('Delete my account and everything in it', 'Borrar mi cuenta y todo lo que tiene', 'Удалить мой аккаунт и всё, что в нём есть')}</Sure></p>
       </Section>
     </>
   );
@@ -322,7 +327,7 @@ function Door({ why }: { why?: string }) {
       {back && <p className="mt-3 bg-ground px-3.5 py-3">{T('The file you opened goes into your account when you come in.', 'El archivo que abriste pasa a tu cuenta cuando entres.', 'Открытый вами файл попадёт в аккаунт, когда вы войдёте.')} <a className="underline underline-offset-[0.2em] hover:text-stamp" href={back}>{T('Go back to it', 'Volver al archivo', 'Вернуться к нему')}</a></p>}
       <GoogleButton />
       {IN_X.test(navigator.userAgent) && <ForComputer />}
-      <p className="mb-4"><a className="underline underline-offset-[0.2em] hover:text-stamp" href={PAGES[lang]}>{T('Or look at a tree without an account', 'O mirá un árbol sin crear una cuenta', 'Или посмотрите древо без регистрации')}</a></p>
+      <p className="mb-4"><a data-press="look without account" className="underline underline-offset-[0.2em] hover:text-stamp" href={PAGES[lang]}>{T('Or look at a tree without an account', 'O mirá un árbol sin crear una cuenta', 'Или посмотрите древо без регистрации')}</a></p>
       <Small>{T('We only get your email address from Google. We store your tree so you can open it anywhere, and so the agent you connect can work on it. ', 'De Google recibimos solo tu email. Guardamos tu árbol para que lo abras en cualquier lado, y para que trabaje en él el agente que conectes. ', 'От Google мы получаем только ваш адрес почты. Древо хранится у нас, чтобы вы могли открыть его где угодно, а подключённый вами агент мог с ним работать. ')}<a className="underline underline-offset-[0.2em]" href={lang === 'es' ? '/es/privacidad/' : '/privacy/'}>{T('What we keep', 'Qué guardamos', 'Что мы храним (на английском)')}</a>.<br /><OtherLanguages />{REPO && <>{T(' Rather keep it at home? ', ' ¿Preferís tenerlo en casa? ', ' Хотите хранить всё у себя? ')}<a className="underline underline-offset-[0.2em]" href={REPO}>{T('Run it on your computer', 'Usalo en tu computadora', 'Запустите на своём компьютере')}</a>{T(', for free.', ', gratis.', ', это бесплатно.')}</>}</Small>
     </DoorPage>
   );
@@ -355,6 +360,7 @@ async function begin() {
 }
 export default function OnlineApp() {
   const { door, why } = useStore(ours, (x) => x), comes = useArriving();
+  useCounting();
   useExternalSync(() => { void begin(); }, [], 'servidor');
   if (door) return <Door why={why} />;
   return comes ? <Arriving then={landed} /> : <App extras={extras} />;
