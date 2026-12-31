@@ -48,7 +48,6 @@
     "**/next-env.d.ts",
     "public/**",
     "components/ui/**",
-    "lib/**/*.js",
     "scripts/**",
     "bin/**",
     "test/**"
@@ -160,6 +159,15 @@
         "max": 32
       }
     ],
+    "eslint/max-depth": [
+      "error",
+      4
+    ],
+    "eslint/max-params": [
+      "error",
+      4
+    ],
+    "typescript/no-non-null-assertion": "error",
     "eslint/new-cap": [
       "error",
       {
@@ -769,6 +777,45 @@
       ],
       "rules": {
         "shadcn/no-raw-colors": "off"
+      }
+    },
+    {
+      "files": [
+        "lib/**/*.js"
+      ],
+      "rules": {
+        "eslint/complexity": [
+          "error",
+          {
+            "max": 156
+          }
+        ],
+        "eslint/max-depth": [
+          "error",
+          6
+        ],
+        "eslint/max-params": [
+          "error",
+          8
+        ],
+        "eslint/default-param-last": "off",
+        "eslint/no-control-regex": "off",
+        "eslint/no-multi-assign": "off",
+        "eslint/no-param-reassign": "off",
+        "eslint/no-return-assign": "off",
+        "eslint/no-shadow": "off",
+        "jsdoc/require-returns-description": "off",
+        "jsdoc/require-yields": "off",
+        "react-hooks/rules-of-hooks": "off",
+        "react/rules-of-hooks": "off",
+        "typescript/await-thenable": "off",
+        "typescript/no-base-to-string": "off",
+        "typescript/prefer-for-of": "off",
+        "typescript/prefer-string-starts-ends-with": "off",
+        "typescript/require-array-sort-compare": "off",
+        "unicorn/no-array-reverse": "off",
+        "unicorn/no-unreadable-iife": "off",
+        "unicorn/prefer-set-has": "off"
       }
     }
   ]
