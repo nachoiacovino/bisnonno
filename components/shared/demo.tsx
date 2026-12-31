@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Colophon, indexed, Masthead } from '@/components/page';
+import { siteCard } from '@/lib/cards';
 import { NAME } from '@/lib/config';
 import { paths, type Lang } from '@/lib/i18n';
 import { TreePage } from './tree-page';
@@ -11,7 +12,7 @@ const description = (l: Lang) => pick(l)('An invented family with its map, old p
 export const aboutDemo = (lang: Lang): Metadata => ({
   title: title(lang), description: description(lang), ...(indexed ? {} : { robots: 'noindex' }),
   alternates: { canonical: paths.demo[lang], languages: { en: paths.demo.en, es: paths.demo.es, 'x-default': paths.demo.en } },
-  openGraph: { type: 'website', siteName: NAME, title: title(lang), description: description(lang), url: paths.demo[lang], images: `/og-${lang}.png`, locale: { en: 'en_US', es: 'es_AR' }[lang] },
+  openGraph: { type: 'website', siteName: NAME, title: title(lang), description: description(lang), url: paths.demo[lang], images: siteCard(lang), locale: { en: 'en_US', es: 'es_AR' }[lang] },
   twitter: { card: 'summary_large_image' },
 });
 

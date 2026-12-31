@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Colophon, indexed, Masthead } from '@/components/page';
+import { treeCard } from '@/lib/cards';
 import { paths } from '@/lib/i18n';
 import { NAME, SITE } from '@/lib/config';
 import { at } from '@/lib/langs.js';
@@ -9,7 +10,7 @@ import type { Lang } from '@/lib/types';
 import { TreePage } from './tree-page';
 
 const pick = (lang: Lang) => (...all: Said) => all[at(lang)];
-const title = (l: Lang) => pick(l)('Share your family tree with a private link, free', 'Compartí tu árbol genealógico con un enlace privado', 'Открыть файл GEDCOM и показать его семье', 'Compartilhe sua árvore genealógica com um link privado', 'Teile deinen Stammbaum mit einem privaten Link');
+const title = (l: Lang) => pick(l)('Share your family tree with a private link, free', 'Compartí tu árbol genealógico con un enlace privado', 'Поделитесь семейным древом по личной ссылке', 'Compartilhe sua árvore genealógica com um link privado', 'Teile deinen Stammbaum mit einem privaten Link');
 const description = (l: Lang) => pick(l)('Open your family tree and send your family a private link. They say who they are, look around and comment on anybody, without an account.', 'Abrí tu árbol genealógico y mandale a tu familia un enlace privado. Dicen quiénes son, lo recorren y comentan sobre cualquiera, sin cuenta.', 'Семейное древо открывается прямо в браузере, без регистрации. Отправьте родным личную ссылку: они посмотрят и напишут, что помнят.', 'Abra sua árvore genealógica e mande à sua família um link privado. Eles dizem quem são, olham e comentam sobre qualquer pessoa, sem conta.', 'Öffne deinen Stammbaum und schick deiner Familie einen privaten Link. Sie sagen, wer sie sind, sehen sich um und kommentieren, ohne Konto.');
 const STEPS = {
   es: [['Exportá tu árbol', 'En Ancestry, MyHeritage, Geni, Gramps o tu programa, buscá "Exportar GEDCOM". Te da un archivo .ged o un .zip.'], ['Abrilo acá', 'Se lee en tu navegador. No sale de tu computadora hasta que decidas guardarlo o compartirlo.'], ['Mandale el enlace a tu familia', 'Lo creás con una cuenta gratis. Ellos ven el árbol y comentan en cada persona, sin cuenta. Vos ves todos los comentarios juntos.']],
@@ -26,7 +27,7 @@ export const aboutTree = (lang: Lang): Metadata => ({
   title: title(lang), description: description(lang),
   ...((!indexed || !onSite(lang)) && { robots: 'noindex' }),
   alternates: { canonical: path(lang), languages: { en: paths.tree.en, es: paths.tree.es, 'x-default': paths.tree.en } },
-  openGraph: { type: 'website', siteName: NAME, title: title(lang), description: description(lang), url: path(lang), images: `/og-${lang === 'es' ? 'es' : 'en'}.png`, locale: { en: 'en_US', es: 'es_AR', ru: 'ru_RU', pt: 'pt_BR', de: 'de_DE' }[lang] },
+  openGraph: { type: 'website', siteName: NAME, ...treeCard(lang), url: path(lang), locale: { en: 'en_US', es: 'es_AR', ru: 'ru_RU', pt: 'pt_BR', de: 'de_DE' }[lang] },
   twitter: { card: 'summary_large_image' },
 });
 
