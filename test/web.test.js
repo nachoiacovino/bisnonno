@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { test } from 'node:test';
-import { Web, isPrivate, parseRobots, personOnly, readable } from '../lib/web.js';
+import { Web, authFor, challengeOf, isPrivate, parseRobots, personOnly, readable } from '../lib/web.js';
 
 const site = async (t, handler) => { const s = http.createServer(handler); await new Promise((r) => s.listen(0, '127.0.0.1', r)); t.after(() => { s.close(); s.closeAllConnections(); }); return `http://127.0.0.1:${s.address().port}`; };
 
@@ -60,4 +60,35 @@ test('a page becomes text with numbered links', () => {
   assert.match(p.text, /Rosa Prova[^]*Atto 31 \[1\][^]*1 \| 2/);
   assert.doesNotMatch(p.text, /bad/);
   assert.deepEqual(p.links, ['https://a.example/a?x=1&y=2']);
+});
+
+test('bot checks and hidden CloudFront 200 refusals close the host', async (t) => {
+  const base = await site(t, (req, res) => {
+    if (req.url === '/robots.txt') return res.end('');
+    if (req.url === '/cf') { res.writeHead(503, { 'cf-mitigated': 'challenge', 'content-type': 'text/html' }); return res.end('<title>Just a moment...</title>'); }
+    if (req.url === '/nara') { res.writeHead(200, { 'x-cache': 'Error from cloudfront', 'content-type': 'text/html' }); return res.end('<html>Catalog</html>'); }
+    res.end('ok');
+  });
+  const a = new Web({ gap: 0, allowPrivate: true });
+  await assert.rejects(a.open(`${base}/cf`), (e) => e.code === 'refused' && /bot check/.test(e.message));
+  await assert.rejects(a.open(`${base}/ok`), (e) => e.code === 'refused');
+  const b = new Web({ gap: 0, allowPrivate: true });
+  await assert.rejects(b.open(`${base}/nara`), (e) => e.code === 'refused' && /CloudFront/.test(e.message));
+  await assert.rejects(b.open(`${base}/ok`), (e) => e.code === 'refused');
+  assert.equal(challengeOf({ status: 200, headers: { 'x-cache': 'Miss from cloudfront' }, body: Buffer.from('ok') }), null);
+  assert.equal(challengeOf({ status: 403, headers: {}, body: Buffer.from('<div class="cf-turnstile"></div>') }), 'cloudflare');
+});
+
+test('official archive keys go only over https to the matching archive', () => {
+  const env = { LOC_USER_AGENT: 'me@example.com tok', NARA_API_KEY: 'nara-k', GOVINFO_API_KEY: 'gov-k', NYPL_API_TOKEN: 'nypl-t', DPLA_API_KEY: 'dpla-k', EUROPEANA_API_KEY: 'eur-k' };
+  assert.equal(authFor(new URL('https://www.loc.gov/item/1/?fo=json'), env).headers['User-Agent'], 'me@example.com tok');
+  assert.equal(authFor(new URL('https://catalog.archives.gov/api/v2/records/search?q=x'), env).headers['X-Api-Key'], 'nara-k');
+  assert.equal(authFor(new URL('https://api.govinfo.gov/collections'), env).headers['X-Api-Key'], 'gov-k');
+  assert.equal(authFor(new URL('https://api.repo.nypl.org/api/v2/items/search?q=x'), env).headers.Authorization, 'Token token="nypl-t"');
+  assert.equal(authFor(new URL('https://api.dp.la/v2/items?q=x'), env).url.searchParams.get('api_key'), 'dpla-k');
+  assert.equal(authFor(new URL('https://api.europeana.eu/record/v2/search.json?query=x'), env).url.searchParams.get('wskey'), 'eur-k');
+  // Never over plain http, and never to another host.
+  assert.deepEqual(authFor(new URL('http://www.loc.gov/item/1/'), env).headers, {});
+  assert.deepEqual(authFor(new URL('https://evil.example/api'), env).headers, {});
+  assert.equal(authFor(new URL('https://evil.example/api'), env).url.search, '');
 });

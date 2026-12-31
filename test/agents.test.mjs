@@ -624,3 +624,22 @@ test('what can\'t be proven isn\'t, whatever they say', async (t) => {
   assert.deepEqual((await ana.post('allow', { id: reader.id, prove: true })).body.can, []);
   await no(r.use('confirm_proven', yes), /only lets you read|insufficient|undefined/);
 });
+
+test('uncertain handwriting marks show up in check_tree and list uncertain, never for living people', async (t) => {
+  const w = await start(t), ana = await w.person('ana@example.com'), a = await ana.agent();
+  const page = idIn(await a.use('add_page', { data: PNG }));
+  const act = idIn(await a.use('add_source', { kind: 'record', title: 'Parish 1829', says: 'Born at [?Kampen] to [Miller|Muller], line [illegible]', page, marks: [{ left: 0.2, top: 0.3, width: 0.3, height: 0.08, text: '[?Kampen]' }] }));
+  const live = idIn(await a.use('save_person', { name: 'Luna Viva', sex: 'F', living: true }));
+  const hush = idIn(await a.use('add_source', { kind: 'memory', title: 'Private note', says: 'Maybe [?SecretTown]', told_by: 'Ana' }));
+  // Attach the private source only to Luna Viva so quiet(t) hides it.
+  await w.db.query("update trees set data = jsonb_set(data, array['people', $1, 'sources'], $2::jsonb)", [live, JSON.stringify([hush])]);
+  const listed = (await a.see('list', { what: 'uncertain' })).uncertain;
+  assert.equal(listed.length, 1);
+  assert.deepEqual([listed[0].id, listed[0].page, listed[0].has_boxes, listed[0].marks], [act, page, true, ['[?Kampen]', '[Miller|Muller]', '[illegible]']]);
+  const report = (await a.see('check_tree')).uncertain_readings;
+  assert.equal(report.total, 1);
+  assert.deepEqual(report.list[0].marks, ['[?Kampen]', '[Miller|Muller]', '[illegible]']);
+  // Resolving the source clears it from uncertain_readings.
+  await a.use('save_source', { id: act, rev: listed[0].rev, says: 'Born at Kampen to Miller', marks: [{ left: 0.2, top: 0.3, width: 0.3, height: 0.08, text: 'Kampen' }] });
+  assert.equal((await a.see('check_tree')).uncertain_readings.total, 0);
+});

@@ -92,6 +92,7 @@ normalization_status: hypothesis
 | BillionGraves | billiongraves.com | GPS-tagged headstone photos | Free/subscription |
 | WikiTree | wikitree.com | Collaborative single world tree | Free |
 | Geni | geni.com | World family tree, collaborative | Free/subscription |
+| Europeana | https://www.europeana.eu/ | European national libraries, newspapers, photos and IIIF archives | Free search and API (see the `open-archives` guide) |
 
 ## Jewish records
 

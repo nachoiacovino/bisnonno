@@ -32,7 +32,7 @@ Search the state, province or territory first. Use the directories below to reac
 | **SSDI** — familysearch.org | Social Security Death Index | Free |
 | **Social Security NUMIDENT** — https://aad.archives.gov/aad/series-description.jsp?s=5057 | Applications and claims, 1936–2007, can give birthplace and parents. The separate death files, like the SSDI, do not | Free/by hand; the site blocks scripts. See [the search steps](#find-an-immigrants-birthplace). |
 | **Ship passenger data 1820–1912** — https://aad.archives.gov/aad/series-description.jsp?s=5218 | 11.2 million arrivals, by nationality group | Free/by hand index; find the list image. |
-| **NARA** — archives.gov | National Archives (censuses, military, naturalization) | Free/visit |
+| **NARA** — archives.gov | National Archives (censuses, military, naturalization) | Free/visit. For the 1950 Census JSON API, NARA Catalog API v2, Library of Congress zero-Cloudflare channels (Sanborn Maps S3, LC Labs, SRU, IIIF, DPLA, Harvard AmericanStories), GovInfo and NYPL APIs, read the `open-archives` guide. |
 
 For Black families, including the step before 1870, use [African American research](african-american-research.md).
 
