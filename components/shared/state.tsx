@@ -12,6 +12,7 @@ import { each } from '@/lib/shared.js';
 import { PAGES, type Shared } from '@/lib/shared-tree';
 import { createStore, once } from '@/lib/store';
 import { ready } from './parts';
+import type { Tree } from '@/lib/tree.js';
 import type { Family, Lang, NewNote, Note, Person, Picture, Report } from '@/lib/types';
 import { type Did, leave, taken, waiting, type Waiting, type Why } from '@/lib/waiting';
 
@@ -338,8 +339,8 @@ async function put(raw: Family, start: string | null, root: string | null) {
   set({ raw, start, root });
 }
 /** Changes a copy by the rules of the app, and only keeps it if they let it. */
-async function change(work: (t: unknown, rules: Awaited<ReturnType<typeof ready.rules>>) => void) {
-  const rules = await ready.rules(), t = new rules.Tree({ data: structuredClone(same()) } as never);
+async function change(work: (t: Tree, rules: Awaited<ReturnType<typeof ready.rules>>) => void) {
+  const rules = await ready.rules(), t = new rules.Tree({ data: structuredClone(same()) });
   work(t, rules);
   return t.data;
 }
