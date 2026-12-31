@@ -16,7 +16,8 @@ async function start(t, how = {}) {
   const desk = admin({ db: w.db, blobs: { get: async (p) => w.files.get(p) ?? null }, who: w.app.userOf, email: BOSS, ours: 'other@example.com', ...how });
   // Shared trees where the website keeps them.
   const store = { get: async (p) => { const [r] = (await w.db.query('select body, tag from shared where path = $1', [p])).rows; return r ? { text: r.body, tag: String(r.tag) } : null; }, put: async (p, x) => { await w.db.query('insert into shared (path, body) values ($1, $2) on conflict (path) do update set body = excluded.body', [p, x]); }, del: async (l) => { await w.db.query('delete from shared where path = any($1)', [l]); } }, api = trees(store);
-  const come = async (email) => { const { cookie } = await w.trip({ email, sub: `g ${email}` }); return { cookie, post: (p, b = {}) => w.call(p, b, { cookie }), state: async () => (await w.call('state', undefined, { cookie })).body }; };
+  // The clock of this database only counts milliseconds, and two can come in within one. Whoever was here gets older, so the order is always known.
+  const come = async (email) => { await w.db.query("update users set made = made - interval '1 second'"); const { cookie } = await w.trip({ email, sub: `g ${email}` }); return { cookie, post: (p, b = {}) => w.call(p, b, { cookie }), state: async () => (await w.call('state', undefined, { cookie })).body }; };
   const ask = (path, { cookie = '', method = 'GET', headers } = {}) => desk.handle(new Request(`${w.origin}/api/admin/${path}`, { method, headers: { cookie, ...headers } }), path);
   const into = (cookie, headers) => desk.allowed(new Request(`${w.origin}/admin/`, { headers: { ...(cookie && { cookie }), ...headers } }));
   /** A family's page for an account, and its link. */
