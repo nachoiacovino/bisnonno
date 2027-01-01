@@ -1,6 +1,6 @@
 'use client';
 
-// The only thing on this page that changes something: whether our agent may add to an account's tree, and the code that lets it in.
+// Whether our agent may add to an account's tree, and the code that lets it in.
 import { type ReactNode, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Small } from '@/components/tree/bits';
@@ -12,7 +12,8 @@ import { Copy } from '@/components/windows';
 import { ask } from '@/lib/browser';
 
 export interface ResearchState { on: boolean; ours?: boolean; why?: string }
-async function tell<V>(body: Record<string, unknown>): Promise<V> {
+/** What this page can change goes through here. */
+export async function tell<V>(body: Record<string, unknown>): Promise<V> {
   const r = await ask('/api/admin/research/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), said = (await r.json().catch(() => ({}))) as V & { message?: string };
   if (!r.ok) throw new Error(said.message ?? 'It didn’t work. Load the page again.');
   return said;

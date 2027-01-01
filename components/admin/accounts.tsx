@@ -3,12 +3,13 @@ import { cn } from 'cn';
 import { Small } from '@/components/tree/bits';
 import { Badge } from '@/components/ui/badge';
 import { Research, type ResearchState } from './research';
+import { Send } from './send';
 import { Table, TableBody, TableCell, TableHead, TableRow } from '@/components/ui/table';
 
 interface Agent { name: string; can: string[]; made: Date; used: Date | null }
 interface Did { changes: number; searches: number; last?: Date | null }
-/** relatives: how many browsers said who they are or wrote. null when there's no way to know. */
-interface FamilyLink { gone: boolean; made: string | null; relatives: number | null; notes: number | null; last: string | null }
+/** relatives: how many browsers said who they are or wrote. null when there's no way to know. behind: the tree changed and the link hasn't gone out since. */
+interface FamilyLink { gone: boolean; made: string | null; relatives: number | null; notes: number | null; last: string | null; behind: boolean }
 interface Account {
   id: string; email: string; google: boolean; made: Date; ours: boolean; quiet?: boolean; research?: ResearchState & { at: Date };
   seen?: Date | null; changed?: Date | null; people?: number; pictures?: number; file?: { at: Date | string; added: number | null } | null;
@@ -45,11 +46,12 @@ const Tree = ({ a }: { a: Account }) => (!a.people ? <Nothing>Nobody in it yet</
     {a.changed && <Small>Last change <When at={a.changed} /></Small>}
   </>
 ));
-const Link = ({ link }: { link?: FamilyLink | null }) => (!link ? <Nothing>Not shared</Nothing> : link.gone ? <Nothing>Shared, and the link was deleted</Nothing> : (
+const Link = ({ id, link }: { id: string; link?: FamilyLink | null }) => (!link ? <Nothing>Not shared</Nothing> : link.gone ? <Nothing>Shared, and the link was deleted</Nothing> : (
   <>
     <p>Shared{link.made && <> <When at={link.made} /></>}</p>
     <Small>{link.relatives === null ? 'Who joined: not known' : link.relatives ? <><b className="font-semibold text-ink">{many(link.relatives, 'relative')} joined</b>{link.last && <>, the last <When at={link.last} /></>}</> : 'Nobody has written or said who they are'}</Small>
     <Small>Who only opened it, or signed up after: not known</Small>
+    <Send id={id} behind={link.behind} />
   </>
 ));
 const Agents = ({ agents = [], worked }: { agents?: Agent[]; worked?: Did }) => (!agents.length ? <Nothing>Not connected{worked && did(worked) ? ` now. One made ${did(worked)}` : ''}</Nothing> : (
@@ -71,7 +73,7 @@ const Row = ({ a }: { a: Account }) => (
     {a.quiet ? <TableCell colSpan={3} className="py-4 text-soft phone:block phone:py-1.5">Turned counting off in Settings, so there’s only the account here.</TableCell> : (
       <>
         <Cell name="Tree" className="w-[25%]"><Tree a={a} /></Cell>
-        <Cell name="Family link" className="w-[23%]"><Link link={a.link} /></Cell>
+        <Cell name="Family link" className="w-[23%]"><Link id={a.id} link={a.link} /></Cell>
         <Cell name="Agent"><Agents agents={a.agents} worked={a.agentDid} /></Cell>
       </>
     )}

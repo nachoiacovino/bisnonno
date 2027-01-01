@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { admin } from '../lib/server/admin.js';
+import { follower } from '../lib/server/follow.js';
 import { pack } from '../lib/server/packed.js';
+import { page } from '../lib/server/page.js';
+import { desk as office } from '../lib/server/research.js';
 import { trees } from '../lib/trees.ts';
 import { Shared, secret } from '../lib/vault.js';
 import { world } from './world.mjs';
@@ -29,7 +32,9 @@ async function start(t, how = {}) {
     return s;
   };
   const id = async (email) => (await w.db.query('select id from users where email = $1', [email])).rows[0].id, row = async (email) => (await desk.accounts()).list.find((x) => x.email === email);
-  return { ...w, desk, come, ask, into, share, id, row };
+  /** What a button on the page sends. */
+  const press = async (body, cookie) => { const r = await office({ research: w.research, allowed: desk.allowed, send: follower({ db: w.db, online: w.app, page: page({ db: w.db, trees: api }) }).send })(new Request(`${w.origin}/api/admin/research/`, { method: 'POST', headers: { cookie, origin: w.origin, 'content-type': 'application/json' }, body: JSON.stringify(body) })); return { status: r.status, body: await r.json().catch(() => null) }; };
+  return { ...w, desk, come, ask, into, share, id, row, press };
 }
 async function keys(key) {
   const base = await crypto.subtle.importKey('raw', Buffer.from(key, 'base64url'), 'HKDF', false, ['deriveBits']), bits = await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(), info: new TextEncoder().encode('bisnonno gate') }, base, 256);
@@ -154,4 +159,32 @@ test('whoever turned counting off is only an account', async (t) => {
   assert.deepEqual([totals.accounts, totals.quiet, totals.trees, totals.shared], [1, 1, 0, 0]);
   assert.equal(await w.desk.about(id), null);
   assert.equal((await w.ask(`tree/${id}`, { cookie: boss.cookie })).status, 404);
+});
+
+test('a link that was left behind goes out again, and nothing else changes', async (t) => {
+  const w = await start(t), boss = await w.come(BOSS), ana = await w.come('ana@example.com'), id = await w.id('ana@example.com'), send = (cookie = boss.cookie, who = id) => w.press({ id: who, what: 'link' }, cookie), behind = async () => (await w.row('ana@example.com')).link?.behind;
+  await ana.post('import', { file: ged, name: 'x.ged' });
+  assert.deepEqual(await send(), { status: 400, body: { message: 'There is no family link to send.' } });
+  const now = (await ana.state()).version, s = await w.share(ana, { whole: true, version: now });
+  await s.replace({ title: 'Provas', data: { people: {} } }); await s.note({ name: 'Bea', text: 'Hello', person: null }, secret());
+  assert.equal(await behind(), false);
+  await ana.post('photo', { id: Object.values((await ana.state()).family.people).find((p) => p.name === 'Rosa Prova').id, file: PNG });
+  assert.equal(await behind(), true);
+  // Only whoever runs the website.
+  for (const c of [ana.cookie, '']) assert.equal((await send(c)).status, 404);
+  const tree = async () => JSON.stringify((await w.db.query('select data, version from trees where user_id = $1', [id])).rows), was = await tree();
+  const { status, body } = await send(), { value, notes } = await s.open();
+  assert.equal(status, 200); assert.match(body.said, /^The family's page is up to date\./);
+  assert.deepEqual([Object.keys(value.data.people).length, notes.map((n) => n.text), await behind(), await tree() === was], [4, ['Hello'], false, true]);
+  assert.match(await s.picture(Object.values(value.data.people).find((p) => p.name === 'Rosa Prova').photo), /^data:image\/png/);
+  // Again, there is nothing to do.
+  assert.match((await send()).body.said, /^There was nothing to send/);
+  // One with a file put there by hand stays as it is.
+  await s.replace({ title: 'By hand', kept: true, data: { people: {} } });
+  await ana.post('photo', { id: Object.values((await ana.state()).family.people).find((p) => p.name === 'Carlo Prova').id, file: PNG });
+  assert.match((await send()).body.said, /by hand/);
+  assert.deepEqual([(await s.open()).value.title, await behind()], ['By hand', false]);
+  // Whoever turned counting off is only an account here.
+  await w.db.query('update users set uncounted = true where id = $1', [id]);
+  assert.equal((await send()).status, 400);
 });

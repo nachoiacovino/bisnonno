@@ -6,6 +6,7 @@ import { SITE } from '../config';
 import { admin as makeAdmin } from './admin.js';
 import { Conflict, trees, type Store } from '../trees';
 import { door as makeDoor } from './door.js';
+import { follower } from './follow.js';
 import { google } from './google.js';
 import { grant as makeGrant } from './grant.js';
 import { mail, resend } from './mail.js';
@@ -62,7 +63,7 @@ function build() {
   const admin = makeAdmin({ ...real, who: app.userOf, email: env.ADMIN_EMAIL, ours: env.ADMIN_OURS });
   const sheet = page({ db: real.db, trees: trees(s.shared, s.pictures) });
   return {
-    app, counter, admin, sheet, researchDesk: desk({ research, allowed: admin.allowed }), starter: start({ door, site: SITE, post }),
+    app, counter, admin, sheet, researchDesk: desk({ research, allowed: admin.allowed, send: follower({ db: real.db, online: app, page: sheet }).send }), starter: start({ door, site: SITE, post }),
     mailer: mail({ db: real.db, door, site: SITE, post, later: waitUntil }),
     outside: makeOutside({ ...real, door, grant, research, online: app, page: sheet, web: new Web(), count, later: (work: () => Promise<unknown>) => { waitUntil(work()); } }),
   };
@@ -82,5 +83,5 @@ export const starter = () => all().starter;
 export const outside = () => all().outside;
 /** The page only for whoever runs the website. null when nobody was chosen, and then nothing else is even looked at. */
 export const admin = () => (env.ADMIN_EMAIL ? all().admin : null);
-/** The one thing that page can change: whether we may add to somebody's tree. */
+/** What that page can change: whether we may add to somebody's tree, and a family link that was left behind goes out again. */
 export const researchDesk = () => (env.ADMIN_EMAIL ? all().researchDesk : null);
