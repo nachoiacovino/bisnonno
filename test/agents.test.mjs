@@ -406,6 +406,40 @@ test('the family\'s page follows what an agent changes, without anybody opening 
   assert.deepEqual([(await page()).title, opened, said.length], ['By hand', 1, 1]);
 });
 
+test('a link with a file put there by hand never says it is up to date', async (t) => {
+  const w = await start(t), ana = await w.person('ana@example.com'), bea = await w.person('bea@example.com'), a = await ana.agent(), via = async (what, b) => w.shared[what](b), { secret } = await import('../lib/vault.js'), key = secret(), owner = secret(), s = new Shared({ id: 'none', key, owner, via });
+  await pair(a);
+  await s.notes().catch(() => {}); s.id = (await w.shared.create({ tree: 'x', gate: s.keys.gate, owner }, { id: 'somebody' })).id;
+  await s.replace({ title: 'The Provas', data: { people: {} } });
+  const share = { id: s.id, key, owner, title: 'The Provas', version: 0, whole: true, pics: {} }, link = async () => (await a.see('read_tree')).family_link, flag = async (who) => (await who.state()).share.hand;
+  await ana.post('share', { share });
+  // Somebody else wrote the same link in their account, without its owner's key.
+  await bea.post('share', { share: { ...share, owner: secret() } });
+  await a.use('read_tree'); await w.followed();
+  assert.deepEqual([(await link()).up_to_date, 'shows' in await link()], [true, false]);
+  // At once, before anything changes in the account.
+  await s.replace({ title: 'By hand', kept: true, data: { people: {} } });
+  assert.equal((await link()).up_to_date, false);
+  assert.match((await link()).shows, /by hand.*Show my tree instead/);
+  assert.deepEqual([await flag(ana), await flag(bea)], [true, undefined]);
+  // One from before this was written down: it's found out with the next change.
+  await ana.post('share', { share });
+  await a.use('save_text', { what: 'question', title: 'Who?' }); await w.followed();
+  assert.deepEqual([(await link()).up_to_date, await flag(ana)], [false, true]);
+  // The app sends the account's tree when the person says so, and then it follows again.
+  const now = await ana.state();
+  await s.replace({ title: 'The Provas', data: { people: {} }, account: true });
+  await ana.post('share', { share: { ...now.share, hand: undefined, version: now.version } });
+  assert.deepEqual([(await link()).up_to_date, 'shows' in await link()], [true, false]);
+  await a.use('save_text', { what: 'question', title: 'When?' }); await w.followed();
+  assert.deepEqual([(await link()).up_to_date, (await s.open()).value.data.questions.length], [true, 2]);
+  // Brought in by an agent, it follows too.
+  await s.replace({ title: 'By hand', kept: true, data: { people: {}, links: [], sources: {} } });
+  const b = await ana.agent({ can: ['write', 'family'] });
+  await b.use('bring_family_page', { sure: true });
+  assert.equal((await link()).up_to_date, true);
+});
+
 test('an agent with an empty tree asks for the one they have, and the person can bring it with a link', async (t) => {
   const w = await start(t), ana = await w.person('ana@example.com'), a = await ana.agent(), at = async () => /https:\S+\/api\/drop\/[\w-]{43}/.exec(String(await a.use('upload_link')))[0].slice(w.origin.length), { gzipSync } = await import('node:zlib');
   assert.match((await a.see('read_tree')).start, /already have a family tree.*upload_link/);

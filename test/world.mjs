@@ -42,7 +42,7 @@ export async function world() {
   const mails = Object.assign([], { down: false }), posting = [], mailer = mail({ db, door, site: origin, later: (p) => posting.push(p), post: async (m) => { if (mails.down) throw new Error('down'); mails.push(m); } }), mailed = async () => { await Promise.all(posting.splice(0)); return mails; };
   // What the server does once an agent was answered. meanwhile: something that happens while it waits.
   const following = [], quiet = {}, followed = async () => { await Promise.all(following.splice(0).map((f) => f())); };
-  const shared = trees(store, store, mailer.wrote), out = outside({ db, door, grant, research, online: app, page: makePage({ db, trees: shared }), web, blobs, count: counts.count, later: (work) => following.push(work), rest: async () => { await quiet.meanwhile?.(); } });
+  const shared = trees(store, store, mailer.wrote, (id, owns) => sheet.byHand(id, owns)), sheet = makePage({ db, trees: shared }), out = outside({ db, door, grant, research, online: app, page: sheet, web, blobs, count: counts.count, later: (work) => following.push(work), rest: async () => { await quiet.meanwhile?.(); } });
   const go = (path, init = {}) => out(new Request(origin + path, init), '9.9.9.9');
   const call = async (path, body, { cookie, headers } = {}) => {
     const [p, q = ''] = path.split('?');

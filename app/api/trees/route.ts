@@ -1,12 +1,12 @@
 import { whole } from '@/lib/server/request';
 import { MAX_TREE, No, trees } from '@/lib/trees';
-import { app, mailer, stores } from '@/lib/server/wired';
+import { app, familyPage, mailer, stores } from '@/lib/server/wired';
 
 let made: ReturnType<typeof trees>;
-const api = () => (made ??= trees(stores().shared, stores().pictures, (id, owns) => mailer().wrote(id, owns)));
+const api = () => (made ??= trees(stores().shared, stores().pictures, (id, owns) => mailer().wrote(id, owns), (id, owns) => familyPage().byHand(id, owns)));
 
 // Slows a robot down. Each server copy counts on its own.
-const LIMITS: Record<string, number> = { create: 10, part: 60, slice: 600, replace: 120, note: 60, open: 300, picture: 700, look: 3000 };
+const LIMITS: Record<string, number> = { create: 10, part: 60, slice: 600, replace: 120, note: 60, open: 300, picture: 1300, look: 3000 };
 const seen = new Map<string, number[]>();
 const tooMany = (key: string, max: number) => {
   const now = Date.now(), hits = (seen.get(key) ?? []).filter((t) => now - t < 3_600_000);

@@ -48,7 +48,7 @@ const pictures: Store = {
   room: blobs.room,
 };
 
-let made: ReturnType<typeof makeOnline>, guard: ReturnType<typeof makeDoor>, door: ReturnType<typeof makeOutside>, counts: ReturnType<typeof usage>, post: ReturnType<typeof mail>, begin: ReturnType<typeof start>, desk: ReturnType<typeof makeAdmin>, office: ReturnType<typeof makeOffice>;
+let made: ReturnType<typeof makeOnline>, guard: ReturnType<typeof makeDoor>, door: ReturnType<typeof makeOutside>, counts: ReturnType<typeof usage>, post: ReturnType<typeof mail>, begin: ReturnType<typeof start>, sheet: ReturnType<typeof page>, desk: ReturnType<typeof makeAdmin>, office: ReturnType<typeof makeOffice>;
 /** scripts/try.mjs puts stand-ins here, so the real app runs on this computer without touching anything real. */
 interface Tries { secret: string; db: typeof db; blobs: typeof blobs; shared: Store; pictures: Store; google: ReturnType<typeof google>; post: ReturnType<typeof resend> }
 const tries = () => (globalThis as { bisnonnoTries?: Tries }).bisnonnoTries;
@@ -66,13 +66,16 @@ export function app() {
   made = makeOnline({ ...real, door: guard, grant, research, count: counts.count, google: t?.google ?? google({ id: env.GOOGLE_CLIENT_ID, secret: env.GOOGLE_CLIENT_SECRET }) });
   desk = makeAdmin({ ...real, who: made.userOf, email: env.ADMIN_EMAIL, ours: env.ADMIN_OURS });
   office = makeOffice({ research, allowed: desk.allowed });
-  door = makeOutside({ ...real, door: guard, grant, research, online: made, page: page({ db: real.db, trees: trees(s.shared, s.pictures) }), web, count: counts.count, later: (work: () => Promise<unknown>) => { waitUntil(work()); } });
+  sheet = page({ db: real.db, trees: trees(s.shared, s.pictures) });
+  door = makeOutside({ ...real, door: guard, grant, research, online: made, page: sheet, web, count: counts.count, later: (work: () => Promise<unknown>) => { waitUntil(work()); } });
   return made;
 }
 /** What gets counted, and nothing else. */
 export const counter = () => { app(); return counts; };
 /** Emails to whoever keeps a tree. */
 export const mailer = () => { app(); return post; };
+/** What the family sees. */
+export const familyPage = () => { app(); return sheet; };
 /** The link to start, by email. */
 export const starter = () => { app(); return begin; };
 /** The page only for whoever runs the website. null when nobody was chosen, and then nothing else is even looked at. */
