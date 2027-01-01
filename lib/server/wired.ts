@@ -60,10 +60,11 @@ function build() {
   const post = t?.post ?? resend({ key: env.RESEND_API_KEY, from: env.ASK_FROM });
   const app = makeOnline({ ...real, door, grant, research, count, google: t?.google ?? google({ id: env.GOOGLE_CLIENT_ID, secret: env.GOOGLE_CLIENT_SECRET }) });
   const admin = makeAdmin({ ...real, who: app.userOf, email: env.ADMIN_EMAIL, ours: env.ADMIN_OURS });
+  const sheet = page({ db: real.db, trees: trees(s.shared, s.pictures) });
   return {
-    app, counter, admin, researchDesk: desk({ research, allowed: admin.allowed }), starter: start({ door, site: SITE, post }),
+    app, counter, admin, sheet, researchDesk: desk({ research, allowed: admin.allowed }), starter: start({ door, site: SITE, post }),
     mailer: mail({ db: real.db, door, site: SITE, post, later: waitUntil }),
-    outside: makeOutside({ ...real, door, grant, research, online: app, page: page({ db: real.db, trees: trees(s.shared, s.pictures) }), web: new Web(), count, later: (work: () => Promise<unknown>) => { waitUntil(work()); } }),
+    outside: makeOutside({ ...real, door, grant, research, online: app, page: sheet, web: new Web(), count, later: (work: () => Promise<unknown>) => { waitUntil(work()); } }),
   };
 }
 let made: ReturnType<typeof build> | undefined;
@@ -73,6 +74,8 @@ export const app = () => all().app;
 export const counter = () => all().counter;
 /** Emails to whoever keeps a tree. */
 export const mailer = () => all().mailer;
+/** What the family sees. */
+export const familyPage = () => all().sheet;
 /** The link to start, by email. */
 export const starter = () => all().starter;
 /** Agents from outside. */

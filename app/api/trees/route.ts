@@ -1,11 +1,11 @@
 import { patience, whole } from '@/lib/server/request';
 import { MAX_TREE, No, trees } from '@/lib/trees';
-import { app, mailer, stores } from '@/lib/server/wired';
+import { app, familyPage, mailer, stores } from '@/lib/server/wired';
 
 let made: ReturnType<typeof trees>;
-const api = () => (made ??= trees(stores().shared, stores().pictures, (id, owns) => mailer().wrote(id, owns)));
+const api = () => (made ??= trees(stores().shared, stores().pictures, (id, owns) => mailer().wrote(id, owns), (id, owns) => familyPage().byHand(id, owns)));
 
-const LIMITS: Record<string, number> = { create: 10, part: 60, slice: 600, replace: 120, note: 60, open: 300, picture: 700, look: 3000 };
+const LIMITS: Record<string, number> = { create: 10, part: 60, slice: 600, replace: 120, note: 60, open: 300, picture: 1300, look: 3000 };
 const tooMany = patience();
 
 export async function POST(r: Request) {

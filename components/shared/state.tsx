@@ -84,7 +84,7 @@ export const kinOf = (p: Person) => upper(relation(family(), meIn(get())?.id ?? 
 /** What went wrong, for people. */
 export const say = (e: unknown) => {
   const { message, status } = e as Failure;
-  return /too many pictures/.test(message) ? T('A tree can have up to 600 pictures.', 'Un árbol puede tener hasta 600 imágenes.', 'В древе может быть не больше 600 изображений.', 'Uma árvore pode ter até 600 imagens.', 'Ein Stammbaum kann bis zu 600 Bilder haben.')
+  return /too many pictures/.test(message) ? T('A tree can have up to 1,200 pictures.', 'Un árbol puede tener hasta 1200 imágenes.', 'В древе может быть не больше 1200 изображений.', 'Uma árvore pode ter até 1200 imagens.', 'Ein Stammbaum kann bis zu 1200 Bilder haben.')
     : status === 0 ? T('You seem to be offline.', 'Parece que no hay conexión.', 'Похоже, нет интернета.', 'Parece que você está sem internet.', 'Du scheinst offline zu sein.')
     : status === 401 ? T('Sign in first, and then make the link.', 'Entrá primero, y después creá el enlace.', 'Сначала войдите, потом создайте ссылку.', 'Entre primeiro e depois crie o link.', 'Melde dich zuerst an und erstelle dann den Link.')
     : status === 429 ? T('Too many in an hour. Try again later.', 'Demasiados en una hora. Probá más tarde.', 'Слишком много за час. Попробуйте позже.', 'Muitos em uma hora. Tente mais tarde.', 'Zu viele in einer Stunde. Versuch es später noch einmal.')

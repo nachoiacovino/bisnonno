@@ -25,6 +25,7 @@ import type { Lang, Note, Person } from '@/lib/types';
 import type { Waiting } from '@/lib/waiting';
 import { apart, filesOf, forFamily, secret, settle, Shared as Vault, standing } from '@/lib/vault.js';
 import { chosen, online, speak } from '@/lib/words.js';
+import { zip } from '@/lib/zip.js';
 import { PAGES, type Shared } from '@/lib/shared-tree';
 import { Agents, AgentTab, Tick } from './agents';
 import { arrive, Arriving, expect, useArriving, useBack } from './arriving';
@@ -112,16 +113,17 @@ async function addPages(list: { name: string; get: () => Promise<Blob | null> }[
   return pages;
 }
 /** Sends the family what the tree looks like now. Only what changed: photos already there stay. */
-async function publish(share: FamilyLink, sure = false) {
+async function publish(share: FamilyLink, sure = false, tell: (x: string) => void = () => {}) {
   if (!family) return;
   const there = (await family.open()).value, s = kept(), pics: Record<string, string> = {};
-  // A file put in the link by hand may have more than the account. That one stays until somebody brings it here.
-  if (apart(there, share) && !sure) return keep({ ...share, version: s.version });
+  // A file put in the link by hand may have more than the account. That one stays until somebody brings it here, or says to show the account instead.
+  if (apart(there, share) && !sure) return keep({ ...share, version: s.version, hand: true });
   const { data, todo } = forFamily(s.family, { whole: share.whole, log: s.log, title: share.title });
+  let n = 0;
   const to = family, up = standing(there, share);
-  await each(todo, 4, async (x) => { try { x.put(pics[x.key] = up[x.key] ?? await again(async () => to.addPicture(await picture(x.page, x.size)))); } catch (e) { if ((e as { status?: number }).status !== undefined) throw e; console.error(e); } });
+  await each(todo, 4, async (x) => { try { x.put(pics[x.key] = up[x.key] ?? await again(async () => to.addPicture(await picture(x.page, x.size)))); tell(`${++n} / ${todo.length}`); } catch (e) { if ((e as { status?: number }).status !== undefined) throw e; console.error(e); } });
   await family.replace({ title: share.title, data: settle(data), account: true });
-  await keep({ ...share, pics, version: s.version });
+  await keep({ ...share, pics, version: s.version, hand: undefined });
 }
 /** Everything the link has that the account doesn't: scans, photos, places, stories. After this the account is the only place to change them. */
 async function gather(tell: (x: string) => void) {
@@ -131,7 +133,20 @@ async function gather(tell: (x: string) => void) {
   const pages = await addPages(all.map((name) => ({ name, get: async () => (await fetch(await from.picture(name))).blob() })), tell);
   await api('/api/gather', { ...await sent(await packed(new Blob([JSON.stringify(value.data)]))), pages });
   await load();
-  await publish({ ...share, ...kept().share, whole: true }, true);
+  await publish({ ...share, ...kept().share, whole: true }, true, tell);
+}
+/** The file that the link shows, before the account takes its place: for any genealogy program, with its pictures, and also just as it was, because the other one leaves out the names of the living. All of it, or it stops. */
+async function saveOld(tell: (x: string) => void) {
+  const share = kept().share;
+  if (!share) throw new Error('No link');
+  const from = family ?? open(share), { value } = await from.open(), data = structuredClone(value.data), pages = new Map<string, string>(), files: [string, Uint8Array][] = [];
+  const all = [...new Set([...(data.pictures ?? []).map((p) => p.file), ...Object.values(data.people).map((p) => p.photo)].filter((x) => !!x))] as string[], queue = all.map((name, i) => ({ name, i }));
+  let n = 0;
+  await Promise.all([1, 2, 3, 4, 5, 6].map(async () => { for (let x; (x = queue.shift());) { const { name, i } = x; try { const b = await again(async () => (await fetch(await from.picture(name))).blob()), page = `g${i + 1}.${b.type.split('/')[1].replace('jpeg', 'jpg')}`; pages.set(name, page); files.push([`media/${page}`, new Uint8Array(await b.arrayBuffer())]); tell(`${++n} / ${all.length}`); } catch (e) { queue.length = 0; throw e; } } }));
+  for (const p of data.pictures ?? []) { const page = p.file && pages.get(p.file); if (page) p.page = page; }
+  for (const p of Object.values(data.people)) if (p.photo) p.photo = pages.get(p.photo);
+  const text = (s: string) => new TextEncoder().encode(s), { toGedcom } = await import('@/lib/gedcom.js');
+  saveAs(zip([['tree.ged', text(toGedcom(data, { pictures: true }))], ['as-it-was.json', text(JSON.stringify(data, null, 1))], ...files]) as BlobPart[], `bisnonno-${new Date().toISOString().slice(0, 10)}.zip`, 'application/zip');
 }
 async function sync() {
   const { share, family: tree } = kept();
@@ -226,21 +241,49 @@ function Reads({ share }: { share: FamilyLink }) {
 type Offer = 'gather' | 'whole';
 /** The link, to send to whoever isn't there yet. */
 function Link({ share }: { share: FamilyLink }) {
-  const [offer, setOffer] = useState<Offer | null>(null), [said, setSaid] = useState(''), [busy, setBusy] = useState(false);
-  useExternalSync(() => { let here = true; const now = kept().share; if (now) void (family ?? open(now)).open().then(({ value }) => { const s = kept().share; if (here && s) setOffer(apart(value, s) ? 'gather' : s.whole ? null : 'whole'); }, () => {}); return () => { here = false; }; }, [], 'servidor');
-  const take = async () => { setBusy(true); sharing = true; try { await (offer === 'gather' ? gather(setSaid) : keep({ ...share, whole: true, version: 0 })); setOffer(null); } catch (e) { console.error(e); setBusy(false); setSaid(failed()); return; } finally { sharing = false; } setBusy(false); await load(); };
+  const [offer, setOffer] = useState<Offer | null>(null), [said, setSaid] = useState(''), [busy, setBusy] = useState(false), [saved, setSaved] = useState(false);
+  useExternalSync(() => {
+    let here = true;
+    const check = async () => {
+      const now = kept().share, value = now && (await (family ?? open(now)).open()).value, s = kept().share;
+      if (!here || !s || !value) return;
+      const hand = apart(value, s);
+      setOffer(hand ? 'gather' : s.whole ? null : 'whole');
+      if (hand && !s.hand) await keep({ ...s, hand: true });
+    };
+    check().catch(() => {});
+    return () => { here = false; };
+  }, [], 'servidor');
+  const go = async (work: () => Promise<void>) => { setBusy(true); setSaid(''); sharing = true; try { await work(); } catch (e) { console.error(e); setSaid(failed()); return false; } finally { sharing = false; setBusy(false); } return true; };
+  const take = async (work: () => Promise<void>) => { if (!await go(work)) return; setOffer(null); setSaid(''); await load(); };
+  /** The link and its comments stay. Only what it shows changes. */
+  const instead = async () => { const now = kept().share; if (!now) return; family ??= open(now); await publish({ ...now, whole: true }, true, setSaid); };
+  const save = async () => { if (await go(() => saveOld(setSaid))) { setSaved(true); setSaid(''); } };
   return (
     <>
       <p className="mb-3">{T('Send them this link. Whoever has it sees the tree, answers your questions and comments, without an account. We email you when they write.', 'Mandales este enlace. Quien lo tenga ve el árbol, responde tus preguntas y comenta, sin cuenta. Te avisamos por email cuando escriban.', 'Отправьте родным эту ссылку. Все, у кого она есть, видят древо, отвечают на вопросы и пишут комментарии без регистрации. Когда кто-то напишет, мы сообщим вам по почте.')}</p>
       <Reads share={share} />
       <p className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1"><SeeIt share={share} /><Small>{T('Whoever gets it can pass it on.', 'Quien lo recibe lo puede reenviar.', 'Тот, кто её получит, может переслать её дальше.')}</Small></p>
-      {offer && (
+      {offer === 'whole' && (
         <div className="mt-4">
-          <Small>{offer === 'gather' ? T('This link shows a file you put there yourself, so what changes here doesn\'t change it. You can bring its scans, photos, places and stories into your account. From then on, the link follows your account. Nothing that is already here is lost.', 'Este enlace muestra un archivo que pusiste vos, así que lo que cambie acá no lo cambia. Podés traer sus documentos, fotos, lugares e historias a tu cuenta. Desde ese momento, el enlace sigue a tu cuenta. No se pierde nada de lo que ya está acá.', 'По этой ссылке открывается отдельно загруженный файл, поэтому изменения здесь на неё не влияют. Можно перенести из него документы, фото, места и истории в аккаунт. После этого ссылка будет следовать за аккаунтом. Ничего из того, что здесь есть, не пропадёт.')
-            : T('Your family doesn\'t see the scans, the album or where you looked yet.', 'Tu familia todavía no ve los documentos, el álbum ni dónde buscaste.', 'Семья пока не видит документы, альбом и то, где вы искали.')}</Small>
-          <p className="mt-2.5"><Button variant="line" disabled={busy} onClick={() => void take()}>{offer === 'gather' ? T('Bring everything here', 'Traer todo acá', 'Перенести всё сюда') : T('Show them too', 'Mostrarlos también', 'Показать и их')}</Button> <span role="alert" className="ml-2 text-[0.9rem] text-soft">{said}</span></p>
+          <Small>{T('Your family doesn\'t see the scans, the album or where you looked yet.', 'Tu familia todavía no ve los documentos, el álbum ni dónde buscaste.', 'Семья пока не видит документы, альбом и то, где вы искали.')}</Small>
+          <p className="mt-2.5"><Button variant="line" disabled={busy} onClick={() => void take(() => keep({ ...share, whole: true, version: 0 }))}>{T('Show them too', 'Mostrarlos también', 'Показать и их')}</Button></p>
         </div>
       )}
+      {offer === 'gather' && (
+        <div className="mt-6 border-t pt-4">
+          <p>{T('This link shows a file that was put there by hand, so what changes here doesn\'t change it. It can follow your account again in two ways. The link and the comments stay the same.', 'Este enlace muestra un archivo que se puso a mano, así que lo que cambie acá no lo cambia. Puede volver a seguir a tu cuenta de dos maneras. El enlace y los comentarios quedan igual.', 'По этой ссылке открывается файл, загруженный вручную, поэтому изменения здесь на неё не влияют. Она может снова следовать за аккаунтом, и есть два способа. Ссылка и комментарии останутся прежними.')}</p>
+          <div className="mt-3">
+            <Small>{saved ? T('The old file is in your downloads. Check that it\'s there. Then your family can see the tree you have here.', 'El archivo anterior está en tus descargas. Fijate que esté. Después, tu familia puede ver el árbol que tenés acá.', 'Старый файл лежит в загрузках. Проверьте, что он там. После этого семья сможет видеть древо, которое у вас здесь.') : T('Show the tree you have here, and leave that file behind. First you download the file, so nothing is lost.', 'Mostrar el árbol que tenés acá y dejar ese archivo. Primero descargás el archivo, así no se pierde nada.', 'Показать древо, которое у вас здесь, а тот файл убрать. Сначала вы его скачаете, так что ничего не пропадёт.')}</Small>
+            <p className="mt-2.5">{saved ? <Button data-press="show my tree" disabled={busy} onClick={() => void take(instead)}>{T('Show my tree now', 'Mostrar mi árbol ahora', 'Показать моё древо')}</Button> : <Button variant="line" data-press="save old file" disabled={busy} onClick={() => void save()}>{T('Show my tree instead', 'Mostrar mi árbol en su lugar', 'Показать вместо него моё древо')}</Button>}</p>
+          </div>
+          <div className="mt-4">
+            <Small>{T('Or bring its scans, photos, places, stories and people into your account. Nothing that is already here is lost.', 'O traer sus documentos, fotos, lugares, historias y personas a tu cuenta. No se pierde nada de lo que ya está acá.', 'Или перенести из него документы, фото, места, истории и людей в аккаунт. Ничего из того, что здесь есть, не пропадёт.')}</Small>
+            <p className="mt-2.5"><Button variant="line" data-press="bring everything" disabled={busy} onClick={() => void take(() => gather(setSaid))}>{T('Bring everything here', 'Traer todo acá', 'Перенести всё сюда')}</Button></p>
+          </div>
+        </div>
+      )}
+      <p role="status" className="mt-2 text-[0.9rem] text-soft empty:mt-0">{said}</p>
     </>
   );
 }
