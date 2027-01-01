@@ -15,6 +15,7 @@ import { REPO } from '@/lib/config';
 import { unzip } from '@/lib/import.js';
 import { whoIs } from '@/lib/people';
 import { isLang } from '@/lib/langs.js';
+import { pace } from '@/lib/often.js';
 import { howMuch, toSay } from '@/lib/said.js';
 import { count, inApp as T, lang, LANGS } from '@/lib/say';
 import { createStore, useStore } from '@/lib/store';
@@ -50,16 +51,18 @@ const readBefore = () => { try { return localStorage.getItem('bisnonno-read') ??
 const ours = createStore<{ notes: Note[]; read: string; door: boolean; why?: string; /** What they called the tree before it came here. */ called?: string }>({ notes: [], read: mem.get('read-at', readBefore()), door: false });
 let family: Shared | null = null, sharing = false, version = 0, empty = false, came = false;
 
+const often = pace();
 /** An agent works far away and nobody tells this page, so it looks for itself. */
 async function look() {
   const s = app.get().s;
   if (!s || document.hidden) return;
+  often.asked();
   try {
     const r = await fetch(at('/api/live'));
     if (!r.ok) return;
     const j = (await r.json()) as { version: number; agents: number };
     if (j.version <= version && j.agents === s.agents) return;
-    version = Math.max(version, j.version);
+    version = Math.max(version, j.version); often.stir();
     await heard({ type: 'tree' } satisfies Heard);
   } catch { /* it looks again in a while */ }
 }
@@ -365,12 +368,12 @@ async function begin() {
   await expect();
   await start(host);
   await arrive(landed);
-  document.addEventListener('visibilitychange', () => { void look(); if (!document.hidden && family) void told().then((notes) => ours.set({ notes }), () => {}); });
-  addEventListener('focus', () => void look());
+  document.addEventListener('visibilitychange', () => { often.stir(); void look(); if (!document.hidden && family) void told().then((notes) => ours.set({ notes }), () => {}); });
+  addEventListener('focus', () => { often.stir(); void look(); });
+  for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { often.stir(); }, { passive: true });
   // Now and then, only while somebody is looking, and an agent is connected or about to be, or we may be adding something.
-  setInterval(() => { const { s, tab } = app.get(); if (s?.agents || s?.account.research?.on || tab === 'chat') void look(); }, 20_000);
   // Somebody starting out is waiting to see their agent arrive.
-  setInterval(() => { if (empty) void look(); }, 4000);
+  setInterval(() => { const { s, tab } = app.get(); if ((empty || s?.agents || s?.account.research?.on || tab === 'chat') && often.due(empty ? 4000 : 20_000)) void look(); }, 4000);
 }
 export default function OnlineApp() {
   const { door, why } = useStore(ours, (x) => x), comes = useArriving();
