@@ -37,6 +37,24 @@ test('deleting takes only what it was told, and a folder goes whole', async () =
   assert.deepEqual([...files.keys()], ['pages/ab/g1.jpg']);
 });
 
+test('an address opens one file for a while, and nothing of the key is in it', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-01T10:07:00Z') });
+  const { box } = shelf(), q = (u) => Object.fromEntries(new URL(u).searchParams), one = await box.link('pages/a/g1.jpg', { type: 'image/jpeg', steady: true }), two = q(one);
+  assert.equal(box.origin, 'https://a.example');
+  assert.equal(new URL(one).pathname, '/box/pages/a/g1.jpg');
+  assert.ok(!one.includes('shh'));
+  assert.deepEqual([two['X-Amz-Expires'], two['X-Amz-Date'], two['response-content-type']], ['3600', '20270101T100000Z', 'image/jpeg']);
+  // The same for half an hour, so the browser keeps the picture.
+  t.mock.timers.tick(20 * 60_000); assert.equal(await box.link('pages/a/g1.jpg', { type: 'image/jpeg', steady: true }), one);
+  t.mock.timers.tick(5 * 60_000); assert.notEqual(await box.link('pages/a/g1.jpg', { type: 'image/jpeg', steady: true }), one);
+  assert.notEqual(q(await box.link('pages/a/g2.jpg', { type: 'image/jpeg', steady: true }))['X-Amz-Signature'], two['X-Amz-Signature']);
+  // To leave a file: its size is part of what was signed.
+  const five = q(await box.room('incoming/a/x', 5)), six = q(await box.room('incoming/a/x', 6));
+  assert.deepEqual([five['X-Amz-Expires'], five['X-Amz-SignedHeaders']], ['600', 'content-length;host']);
+  assert.notEqual(five['X-Amz-Signature'], six['X-Amz-Signature']);
+  await assert.rejects(r2({}).link('a'), /is missing/);
+});
+
 test('a bad moment is tried again, a refusal is said, and nothing works without its key', async () => {
   const two = shelf({ bad: 2 });
   await two.box.put('a', 'x');

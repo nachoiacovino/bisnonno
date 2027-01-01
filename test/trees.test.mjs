@@ -8,10 +8,17 @@ function memory() {
   const files = new Map(); let n = 0;
   return { files, get: async (p) => files.get(p) ?? null, put: async (p, text, tag) => { await new Promise((r) => setTimeout(r, 1)); if (tag && files.get(p)?.tag !== tag) throw new Conflict(); files.set(p, { text, tag: String(++n) }); }, del: async (ps) => ps.forEach((p) => files.delete(p)) };
 }
-const setup = () => {
-  const store = memory(), api = trees(store), sent = [];
-  globalThis.fetch = async (_, { body }) => { sent.push(body); const { do: what, ...b } = JSON.parse(body); try { return Response.json(await api[what](b, ME)); } catch (e) { if (!(e instanceof No)) throw e; return Response.json({ message: e.message }, { status: e.status }); } };
-  return { store, sent };
+/** far: how the storage answers the browser. By default it can be reached. */
+const setup = ({ reach = true } = {}) => {
+  const files = memory(), store = { ...files, link: async (p) => `https://files.example/${p}`, room: async (p, size) => `https://files.example/${p}?room=${size}` }, api = trees(store), sent = [], went = [];
+  globalThis.fetch = async (at, { method = 'GET', body } = {}) => {
+    if (at.startsWith('https://files.example/')) {
+      const u = new URL(at), p = u.pathname.slice(1); went.push(method);
+      if (!reach) throw new TypeError('Failed to fetch');
+      if (method === 'PUT') { if (Number(u.searchParams.get('room')) !== body.length) return new Response('', { status: 403 }); await store.put(p, body); return new Response(''); }
+      const f = await store.get(p); return f ? new Response(f.text) : new Response('', { status: 404 });
+    } sent.push(body); const { do: what, ...b } = JSON.parse(body); try { return Response.json(await api[what](b, ME)); } catch (e) { if (!(e instanceof No)) throw e; return Response.json({ message: e.message }, { status: e.status }); } };
+  return { store, sent, went };
 };
 const ME = { id: 'somebody' }, W = 'w'.repeat(43), V = 'v'.repeat(43);
 const TREE = { title: 'Prova', data: { people: { p1: { id: 'p1', name: 'Rosa Prova' } } } };
@@ -188,16 +195,39 @@ test('two that send a new version at once don\'t take each other\'s pictures awa
 test('a very big tree goes up and comes down in parts, and none stay behind', async () => {
   const { store } = setup(), noise = (n) => Buffer.from(crypto.getRandomValues(new Uint8Array(60_000))).toString('base64').slice(0, n), big = (title) => ({ title, data: { people: { p1: { id: 'p1', name: 'Rosa Prova', notes: Array.from({ length: 90 }, () => noise(80_000)).join('') } }, links: [], sources: {} } });
   const s = await Shared.create(big('One')), parts = () => [...store.files.keys()].filter((k) => k.endsWith('.txt')).length, link = new URL(s.link('https://x.example/tree/')).hash;
-  assert.equal(parts(), 2);
+  // The start, and two more.
+  assert.equal(parts(), 3);
   assert.equal((await Shared.from(link).open()).value.title, 'One');
   await s.replace(big('Two'));
-  assert.deepEqual([parts(), (await Shared.from(link).open()).value.title], [2, 'Two']);
+  assert.deepEqual([parts(), (await Shared.from(link).open()).value.title], [3, 'Two']);
   // Only the owner sends parts, and only with parts that arrived.
   await assert.rejects(Shared.from(link).replace(big('Three')), status(403));
   await s.replace(TREE);
   assert.deepEqual([parts(), (await Shared.from(link).open()).value], [1, TREE]);
   await s.replace(big('Four')); await s.remove();
   assert.equal(store.files.size, 0);
+});
+
+test('what is big goes straight to the storage, and through the server when that can\'t be reached', async (t) => {
+  const noise = Buffer.from(crypto.getRandomValues(new Uint8Array(60_000))).toString('base64'), url = `data:image/png;base64,${noise}`, big = { title: 'One', data: { people: { p1: { id: 'p1', name: 'Rosa Prova', notes: noise } }, links: [], sources: {} } };
+  const around = async () => { const s = await Shared.create(big), pic = await s.addPicture(url); await s.replace({ ...big, title: 'Two', data: { ...big.data, pictures: [{ file: pic, people: [] }] } }); const aunt = Shared.from(new URL(s.link('https://x.example/tree/')).hash); assert.equal((await aunt.open()).value.title, 'Two'); assert.equal(await aunt.picture(pic), url); return { s, pic }; };
+  const good = setup(), { s, pic } = await around();
+  assert.deepEqual(good.went, ['PUT', 'PUT', 'GET', 'GET']);
+  // Only making the link took something big through the server.
+  assert.equal(good.sent.filter((x) => x.length > 30_000).length, 1);
+  // With half a link there isn't an address to ask for, and nobody else leaves anything.
+  const api = trees(good.store), gate = 'g'.repeat(43);
+  for (const what of ['look', 'slice']) await assert.rejects(api[what]({ id: s.id, gate, pic, part: pic, direct: true }), status(404));
+  const { keys } = Object.assign(s, {}), mine = { id: s.id, gate: keys.gate };
+  for (const what of ['picture', 'part']) { await assert.rejects(api[what]({ ...mine, size: 10, owner: 'n'.repeat(43) }), status(403)); for (const size of [0, 1.5, -1, '5', 9_000_000]) await assert.rejects(api[what]({ ...mine, size, owner: s.owner }), status(400)); }
+  await assert.rejects(api.look({ ...mine, pic: 'another', direct: true }), status(404));
+  // Nobody can reach it: it's tried once, and then it isn't for a while.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const bad = setup({ reach: false }); await around();
+  assert.equal(bad.went.length, 1);
+  t.mock.timers.tick(11 * 60_000);
+  const back = setup(); await around();
+  assert.equal(back.went.length, 4);
 });
 
 test('a picture that got lost on the way can be asked for again', async () => {

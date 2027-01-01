@@ -11,6 +11,9 @@ export interface Store {
   /** tag: only write if nobody changed it since. Throws Conflict. */
   put(path: string, text: string, tag?: string): Promise<void>;
   del(paths: string[]): Promise<void>;
+  /** An address to read one from, or to leave one of this size, without it passing through here. */
+  link?(path: string): Promise<string>;
+  room?(path: string, size: number): Promise<string>;
 }
 export class Conflict extends Error {}
 export class No extends Error {
@@ -58,6 +61,19 @@ export function trees(store: Store, pics: Store = store, wrote?: (id: string, ow
   /** The first part says which ones follow, so nobody ever opens half of one tree and half of another. */
   const parts = async (id: string) => { const t = await store.get(tree(id)); if (!t) return null; const [first, rest] = t.text.split('|'); return { first, rest: rest ? rest.split(',') : [] }; };
   const owns = (owner: unknown, m: Meta) => { if (!same(owner, m.owner)) throw new No(403, 'Only the person who shared it can do that'); };
+  /** What was sent, or an address to leave it at. Nobody here can read it either way, so there is nothing else to look at than its size. */
+  async function bring(path: string, b: Record<string, unknown>, max: number, what: string) {
+    if (b.data !== undefined || !pics.room) { await pics.put(path, text(b.data, max, what)); return {}; }
+    if (!Number.isSafeInteger(b.size) || (b.size as number) < 1 || (b.size as number) > max) throw new No(400, `Wrong ${what}`);
+    return { at: await pics.room(path, b.size as number) };
+  }
+  /** What is there, or where to get it when the browser can go by itself. */
+  async function give(path: string, b: Record<string, unknown>, what: string) {
+    if (b.direct === true && pics.link) return { at: await pics.link(path) };
+    const found = await pics.get(path);
+    if (!found) throw new No(404, `There is no ${what} here`);
+    return { data: found.text };
+  }
   const open = (n: Note) => ({ id: n.id, at: n.at, data: n.data, ...(n.own && { own: n.own }) });
 
   return {
@@ -81,14 +97,14 @@ export function trees(store: Store, pics: Store = store, wrote?: (id: string, ow
       owns(b.owner, m);
       if ((m.loose?.length ?? 0) >= MAX_PARTS * 3) throw new No(400, 'Too many parts');
       const part = randomBytes(9).toString('base64url');
-      await pics.put(picture(id, part), text(b.data, MAX_TREE, 'tree'));
+      const where = await bring(picture(id, part), b, MAX_TREE, 'tree');
       await edit(id, (x) => { (x.loose ??= []).push(part); });
-      return { part };
+      return { part, ...where };
     },
     async slice(b: Record<string, unknown>) {
-      const { id } = await meta(b.id, b.gate ?? null), t = await parts(id), part = text(b.part, 32, 'part'), found = t?.rest.includes(part) && await pics.get(picture(id, part));
-      if (!found) throw new No(404, 'There is no part here');
-      return { data: found.text };
+      const { id } = await meta(b.id, b.gate ?? null), t = await parts(id), part = text(b.part, 32, 'part');
+      if (!t?.rest.includes(part)) throw new No(404, 'There is no part here');
+      return give(picture(id, part), b, 'part');
     },
     async notes(b: Record<string, unknown>) { return { notes: (await meta(b.id, b.gate ?? null)).m.notes.map(open) }; },
     async note(b: Record<string, unknown>) {
@@ -127,18 +143,17 @@ export function trees(store: Store, pics: Store = store, wrote?: (id: string, ow
     async picture(b: Record<string, unknown>) {
       const { id, m } = await meta(b.id, b.gate ?? null);
       owns(b.owner, m);
-      const pic = randomBytes(9).toString('base64url'), data = text(b.data, MAX_PIC, 'picture');
+      const pic = randomBytes(9).toString('base64url');
       // While a newer version goes up, the pictures of the old one are still here. They leave when it's replaced.
       if ((m.pics?.length ?? 0) >= MAX_PICS * 2) throw new No(400, 'This tree has too many pictures');
-      await pics.put(picture(id, pic), data);
+      const where = await bring(picture(id, pic), b, MAX_PIC, 'picture');
       await edit(id, (x) => { (x.pics ??= []).push(pic); (x.young ??= {})[pic] = Date.now(); });
-      return { pic };
+      return { pic, ...where };
     },
     async look(b: Record<string, unknown>) {
       const { id, m } = await meta(b.id, b.gate ?? null), pic = text(b.pic, 32, 'picture');
-      const found = m.pics?.includes(pic) && await pics.get(picture(id, pic));
-      if (!found) throw new No(404, 'There is no picture here');
-      return { data: found.text };
+      if (!m.pics?.includes(pic)) throw new No(404, 'There is no picture here');
+      return give(picture(id, pic), b, 'picture');
     },
     async remove(b: Record<string, unknown>) {
       const { id, m } = await meta(b.id, b.gate ?? null);

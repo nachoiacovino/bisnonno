@@ -44,6 +44,8 @@ const pictures: Store = {
   async get(path) { const b = await blobs.get(path); return b && { text: b.toString('utf8'), tag: '' }; },
   put: (path, text) => blobs.put(path, text, 'text/plain'),
   del: blobs.del,
+  link: (path) => blobs.link(path, { type: 'text/plain' }),
+  room: blobs.room,
 };
 
 /** scripts/try.mjs puts stand-ins here, so the real app runs on this computer without touching anything real. */

@@ -1,3 +1,5 @@
+import { far, near } from './direct.js';
+
 /** The browser's own memory. It can be full, blocked or empty, and the page works without it. */
 export const mem = {
   get<V>(key: string, or: V): V { try { return (JSON.parse(localStorage.getItem(`bisnonno-${key}`) ?? 'null') as V) ?? or; } catch { return or; } },
@@ -23,9 +25,18 @@ export async function shrink(file: File, max: number, fine = max > 2000 ? 1_500_
   return new Promise((ok) => { c.toBlob((b) => ok(b ?? file), 'image/jpeg', 0.86); });
 }
 
+/** Leaves files in the storage without passing through our server, and gives back their names. null: they have to go inside the message, because they're small or this browser can't get there. */
+export async function leave(files: Blob[], room: (sizes: number[]) => Promise<{ rooms: { name: string; at: string }[] }>): Promise<string[] | null> {
+  if (!near() || files.reduce((n, f) => n + f.size, 0) < 30_000) return null;
+  const { rooms } = await room(files.map((f) => f.size)), there = await Promise.all(rooms.map(({ at }, i) => far(at, { method: 'PUT', body: files[i] })));
+  return there.every(Boolean) ? rooms.map((r) => r.name) : null;
+}
 /** Asks for something that may be very big. The server packs it (lib/server/packed.js), and here it comes out as it was. */
 export async function ask(url: string, init: RequestInit = {}): Promise<Response> {
-  const r = await fetch(url, { ...init, headers: { ...init.headers, 'x-unpacks': 'gzip' } });
+  const asked = await fetch(url, { ...init, headers: { ...init.headers, 'x-unpacks': 'gzip', ...(near() && { 'x-there': '1' }) } }), at = asked.headers.get('x-at'), got = at ? await far(at) : asked;
+  // Somewhere it can't get to: then it comes through here.
+  if (!got) return ask(url, init);
+  const r = at ? new Response(got.body, { headers: { 'content-type': got.headers.get('content-type') ?? '', 'x-packed': asked.headers.get('x-packed') ?? '' } }) : got;
   return r.headers.get('x-packed') === 'gzip' && r.body ? new Response(r.body.pipeThrough(new DecompressionStream('gzip')), { status: r.status }) : r;
 }
 /** Puts something in the downloads. */
