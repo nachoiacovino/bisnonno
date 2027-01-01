@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { world } from './world.mjs';
 
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -89,6 +89,62 @@ test('the page hears what an agent did, and everybody has their own pages', asyn
   assert.deepEqual((await bea.state()).family.people, {});
 });
 
+test('a picture comes from the storage, for whoever has it in their tree and nobody else', async (t) => {
+  const w = await start(t), ana = await w.person('ana@example.com'), bea = await w.person('bea@example.com'), { page } = (await ana.post('page', { file: PNG })).body, at = `pages/${page.replace('.', '-')}`;
+  const ask = (who, headers) => w.call(at, undefined, { cookie: who?.cookie, headers });
+  for (const shows of ['image', 'document']) {
+    const r = await ask(ana, { 'sec-fetch-dest': shows });
+    assert.deepEqual([r.status, r.raw.length, r.headers.get('cache-control')], [302, 0, 'no-store']);
+    assert.equal(Buffer.from(await (await w.far(r.headers.get('location'))).arrayBuffer()).toString('base64'), PNG);
+  }
+  const told = await ask(ana, { 'x-there': '1' });
+  assert.equal((await w.far(told.headers.get('x-at'))).status, 200);
+  // A page that was open from before doesn't say that it can, and gets the picture as always.
+  assert.equal((await ask(ana, { 'sec-fetch-dest': 'empty' })).raw.toString('base64'), PNG);
+  for (const [who, status] of [[bea, 404], [null, 401]]) for (const headers of [{ 'sec-fetch-dest': 'image' }, { 'x-there': '1' }, {}]) {
+    const r = await ask(who, headers);
+    assert.deepEqual([r.status, r.headers.get('location'), r.headers.get('x-at')], [status, null, null]);
+  }
+});
+
+test('files wait in the storage until the tree takes them', async (t) => {
+  const w = await start(t), ana = await w.person('ana@example.com'), bea = await w.person('bea@example.com'), png = Buffer.from(PNG, 'base64');
+  const leave = async (who, ...files) => { const { rooms } = (await who.post('room', { sizes: files.map((f) => f.length) })).body; for (const [i, { at }] of rooms.entries()) assert.equal((await w.far(at, { method: 'PUT', body: files[i] })).status, 200); return rooms.map((r) => r.name); };
+  const two = await leave(ana, png, png);
+  assert.equal((await bea.post('pages', { left: two })).status, 400, 'they are Ana\'s');
+  assert.equal((await ana.post('pages', { left: two })).body.pages.length, 2);
+  assert.equal(w.files.size, 2, 'nothing stays behind');
+  assert.equal((await ana.post('pages', { left: two })).status, 400, 'once');
+  const ged = gzipSync('0 HEAD\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Rosa /Prova/\n1 DEAT\n0 TRLR\n');
+  assert.equal((await ana.post('import', { left: (await leave(ana, ged))[0], name: 'a.ged' })).body.people, 1);
+  const id = (await ana.state()).family.root;
+  assert.equal((await ana.post('photo', { id, left: (await leave(ana, png))[0] })).status, 200);
+  const { photo } = (await ana.state()).family.people[id]; assert.ok(photo);
+  assert.equal((await ana.post('photo', { id, file: null })).status, 200);
+  assert.equal((await ana.state()).family.people[id].photo, undefined);
+  for (const sizes of [undefined, [], [0], ['1'], [1.5], [4_000_000], Array(41).fill(1)]) assert.equal((await ana.post('room', { sizes })).status, 400);
+  for (const left of [['../../pages/x'], [7], ['a'.repeat(24)], 'x', []]) assert.equal((await ana.post('pages', { left })).status, 400);
+  assert.equal((await w.call('room', { sizes: [5] })).status, 401);
+  await leave(ana, png); await ana.post('forget', { sure: true });
+  assert.equal(w.files.size, 0);
+});
+
+test('a big answer waits in the storage, and a small one doesn\'t', async (t) => {
+  const w = await start(t), ana = await w.person('ana@example.com'), there = { cookie: ana.cookie, headers: { 'x-unpacks': 'gzip', 'x-there': '1' } };
+  assert.equal((await w.call('state', undefined, there)).headers.get('x-at'), null);
+  const many = Array.from({ length: 600 }, (_, i) => `0 @I${i}@ INDI\n1 NAME Rosa${i} /Prova/\n1 DEAT\n`).join('');
+  await ana.post('import', { file: gzipSync(`0 HEAD\n1 CHAR UTF-8\n${many}0 TRLR\n`).toString('base64'), name: 'a.ged' });
+  for (const what of ['state', 'tree-ged', 'all-json']) {
+    const r = await w.call(what, undefined, there), got = gunzipSync(Buffer.from(await (await w.far(r.headers.get('x-at'))).arrayBuffer())).toString();
+    assert.ok(r.raw.length < 10 && r.headers.get('x-packed') === 'gzip'); assert.match(got, /Rosa599/);
+  }
+  // Without saying that it can, it comes from here: packed, or as it is.
+  const packed = await w.call('state', undefined, { cookie: ana.cookie, headers: { 'x-unpacks': 'gzip' } });
+  assert.match(gunzipSync(packed.raw).toString(), /Rosa599/);
+  assert.match((await ana.get('state')).raw.toString(), /Rosa599/);
+  assert.equal((await w.call('state', undefined, { headers: there.headers })).status, 401);
+});
+
 test('bringing a tree, photos and history', async (t) => {
   const w = await start(t), ana = await w.person('ana@example.com'), ged = '0 HEAD\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Rosa /Prova/\n1 BIRT\n2 DATE 1881\n1 DEAT\n0 TRLR\n', file = gzipSync(ged).toString('base64');
   assert.equal((await ana.post('import', { file, name: 'a.ged' })).body.people, 1);
@@ -171,7 +227,7 @@ test('a big tree is kept packed, travels light, and can still be changed and und
   const { changes } = (await ana.get('changes')).body;
   assert.equal((await ana.post('undo', { id: changes[0].id })).status, 200);
   assert.equal((await ana.state()).family.root, id);
-  const { light } = await import('../lib/server/packed.js'), { gunzipSync } = await import('node:zlib'), text = JSON.stringify(f), ask = (headers) => light(new Request('https://x.example', { headers }), text, {});
+  const { light } = await import('../lib/server/packed.js'), text = JSON.stringify(f), ask = (headers) => light(new Request('https://x.example', { headers }), text, {});
   assert.equal(gunzipSync(Buffer.from(await ask({ 'x-unpacks': 'gzip' }).arrayBuffer())).toString(), text);
   // Whoever doesn't say they can unpack it gets it as it is.
   assert.equal(await ask({ 'accept-encoding': 'gzip, br' }).text(), text);

@@ -209,6 +209,9 @@ test('every change is written down and can be undone', async (t) => {
   assert.ok(seen.some((c) => c.yours) && seen.some((c) => !c.yours));
 });
 
+/** The address of a file in what a tool said. */
+const fileAt = (said) => /https:\/\/files\.example\/[^\s"]+/.exec(String(said))[0];
+
 test('one account never reaches another', async (t) => {
   const w = await start(t), ana = await w.person('ana@example.com'), bea = await w.person('bea@example.com'), a = await ana.agent(), b = await bea.agent(), mine = await pair(a);
   assert.deepEqual((await bea.state()).family.people, {});
@@ -228,11 +231,46 @@ test('one account never reaches another', async (t) => {
   assert.equal((await w.go(`/api/drop/${'x'.repeat(43)}`, { method: 'PUT', body: 'x' })).status, 404);
   await ana.post('disconnect', { id: (await ana.get('agents')).body.agents[0].id });
   assert.equal((await w.go(drop, { method: 'PUT', body: Buffer.from(PNG, 'base64') })).status, 404);
-  await bea.agent(); const pdf = await (await w.go(await at(b), { method: 'PUT', body: '%PDF-1.4 x' })).json(), link = /https:\S+\/api\/file\/\S+/.exec(String(await b.use('look_at_page', { page: pdf.page })))[0].slice(w.origin.length);
-  assert.equal((await w.go(link)).status, 200);
+  await bea.agent(); const pdf = await (await w.go(await at(b), { method: 'PUT', body: '%PDF-1.4 x' })).json(), link = fileAt(await b.use('look_at_page', { page: pdf.page }));
+  assert.equal(await (await w.far(link)).text(), '%PDF-1.4 x');
   const ids = (await w.db.query("select t.id, u.email from trees t join users u on u.id = t.user_id")).rows, of = (e) => ids.find((x) => x.email === e).id;
-  assert.equal((await w.go(link.replace(of('bea@example.com'), of('ana@example.com')))).status, 404);
-  assert.equal((await w.go(link.replace(/\/\d{13}\//, '/9999999999999/'))).status, 404);
+  assert.ok(link.includes(of('bea@example.com')) && !link.includes(of('ana@example.com')));
+});
+
+test('a file goes straight to the storage, and only the one it was meant for takes it', async (t) => {
+  const w = await start(t), ana = await w.person('ana@example.com'), bea = await w.person('bea@example.com'), a = await ana.agent(), b = await bea.agent(), png = Buffer.from(PNG, 'base64');
+  const at = async (x) => /https:\S+\/api\/drop\/[\w-]{43}/.exec(String(await x.use('upload_link')))[0].slice(w.origin.length), drop = await at(a), other = await at(b);
+  const room = async (to, size) => { const r = await w.go(`${to}?room=${size}`); return { status: r.status, text: await r.text() }; }, left = (to, as) => w.go(`${to}?left=${as}`, { method: 'POST' });
+  const { text } = await room(drop, png.length), name = new URL(text).pathname.split('/').pop();
+  assert.equal((await w.far(text, { method: 'PUT', body: Buffer.concat([png, png]) })).status, 403, 'only the size that was said');
+  assert.equal((await left(drop, name)).status, 400, 'nothing has arrived');
+  assert.equal((await w.far(text, { method: 'PUT', body: png })).status, 200);
+  assert.equal((await w.far(text)).status, 403, 'an address to leave a file doesn\'t open it');
+  assert.equal((await left(other, name)).status, 400, 'it isn\'t Bea\'s');
+  const { page } = await (await left(drop, name)).json();
+  assert.equal(String(await a.use('look_at_page', { page, link: true })).includes(page), true);
+  assert.equal(w.files.size, 1, 'nothing stays behind');
+  assert.equal((await left(drop, name)).status, 400, 'once');
+  // What isn't a picture is taken away, and not kept.
+  const svg = (await room(drop, 11)).text; await w.far(svg, { method: 'PUT', body: '<svg/>01234' });
+  assert.equal((await left(drop, new URL(svg).pathname.split('/').pop())).status, 400); assert.equal(w.files.size, 1);
+  for (const size of [0, -1, 1.5, 'x', 4_000_000]) assert.equal((await room(drop, size)).status, 400, `${size}`);
+  for (const as of ['../../pages/a', '', 'x']) assert.equal((await left(drop, as)).status, 400, as);
+  assert.equal((await room(`/api/drop/${'x'.repeat(43)}`, 10)).status, 404);
+  await ana.post('disconnect', { id: (await ana.get('agents')).body.agents[0].id });
+  assert.equal((await room(drop, 10)).status, 404); assert.equal((await left(drop, name)).status, 404);
+});
+
+test('an agent sees a scan at the size it can see, with the way to the whole one', async (t) => {
+  const { default: sharp } = await import('sharp'), { randomBytes } = await import('node:crypto');
+  const w = await start(t), ana = await w.person('ana@example.com'), a = await ana.agent(), big = await sharp(randomBytes(1000 * 700 * 3), { raw: { width: 1000, height: 700, channels: 3 } }).resize(2400, 1680).jpeg({ quality: 90 }).toBuffer();
+  const { page } = (await ana.post('page', { file: big.toString('base64') })).body, said = await a.use('look_at_page', { page }), [, shown] = said.content, seen = Buffer.from(shown.data, 'base64'), { width, height, format } = await sharp(seen).metadata();
+  assert.deepEqual([width, height, format, shown.mimeType], [1568, 1098, 'webp', 'image/webp']);
+  assert.ok(seen.length < big.length * 0.8);
+  assert.match(String(said), /2400 × 1680/);
+  assert.ok(Buffer.from(await (await w.far(fileAt(said))).arrayBuffer()).equals(big));
+  const only = await a.use('look_at_page', { page, link: true });
+  assert.equal(only.content.length, 1); assert.ok(fileAt(only));
 });
 
 test('only reading, and only the family\'s page when the person said so', async (t) => {
@@ -414,26 +452,24 @@ test('a whole copy to start from', async (t) => {
   const a = await ana.agent(), { page, act, rosa, father } = await pair(a), luna = (await a.see('find_people', { query: 'Luna' }))[0].id;
   await ana.post('photo', { id: luna, file: PNG });
   await a.use('save_text', { what: 'story', title: 'Bread', text: 'x', sources: [act] });
-  const at = async (x) => /https:\S+\/api\/copy\/\S+/.exec(String(await x.use('copy_tree')))[0].slice(w.origin.length), link = await at(a), r = await w.go(link), text = await r.text(), c = JSON.parse(text);
+  const at = async (x) => fileAt(await x.use('copy_tree')), link = await at(a), r = await w.far(link), text = await r.text(), c = JSON.parse(text);
   assert.equal(r.status, 200);
   assert.deepEqual([c.people.length, c.sources.find((x) => x.id === act).says, c.stories[0].title, c.pages.map((x) => x.page)], [3, 'Rosa, figlia di Antonio Prova', 'Bread', [page]]);
   assert.match(text, /Luna Prova/);
   assert.doesNotMatch(text, /1990|Secret Town|secret note/);
   // Each scan has its own address, and each thing its rev, ready to be used.
-  assert.equal(Buffer.from(await (await w.go(c.pages[0].url.slice(w.origin.length))).arrayBuffer()).toString('base64'), PNG);
+  assert.equal(Buffer.from(await (await w.far(c.pages[0].url)).arrayBuffer()).toString('base64'), PNG);
   await a.use('save_parent', { child: rosa, parent: father, grade: 'probable', why: 'The act', sources: [act] });
   await a.use('save_person', { id: rosa, rev: c.people.find((x) => x.id === rosa).rev, notes: 'Baker', sources: [act] });
   assert.ok((await a.see('list', { what: 'changes' })).changes[0].touched.includes(`people ${rosa}`));
   // Without a terminal it comes in parts.
   assert.match(String(await a.use('copy_tree', { here: true })), /Rosa Prova[\s\S]*That is all of it/);
   // It's this agent's, for this tree, for an hour.
-  const b = await bea.agent(), theirs = (await at(b)).split('/'), mine = link.split('/');
-  assert.equal((await w.go([...mine.slice(0, 3), theirs[3], ...mine.slice(4)].join('/'))).status, 404);
-  assert.equal((await w.go([...theirs.slice(0, 3), mine[3], ...theirs.slice(4)].join('/'))).status, 404);
-  assert.equal(JSON.parse(await (await w.go(theirs.join('/'))).text()).people.length, 0);
-  assert.equal((await w.go(link.replace(/\/\d{13}\//, '/9999999999999/'))).status, 404);
+  const b = await bea.agent(), theirs = await at(b);
+  assert.notEqual(new URL(theirs).pathname, new URL(link).pathname);
+  assert.equal(JSON.parse(await (await w.far(theirs)).text()).people.length, 0);
   await ana.post('disconnect', { id: (await ana.get('agents')).body.agents[0].id });
-  for (const x of [link, c.pages[0].url.slice(w.origin.length)]) assert.equal((await w.go(x)).status, 404, 'gone with the agent');
+  assert.equal((await w.far(link)).status, 404, 'gone with the agent');
   const web = await w.go('/mcp', { headers: { accept: 'text/html' } });
   assert.deepEqual([web.status, web.headers.get('location')], [302, '/app/#agents']);
 });

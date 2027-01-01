@@ -10,7 +10,7 @@ import { AllTalk, type Speaker, TalkAbout } from '@/components/tree/talk';
 import { Copy, Sure } from '@/components/windows';
 import { useCounting } from '@/hooks/use-counting';
 import { useExternalSync } from '@/hooks/use-external-sync';
-import { asUrl, bytes, countAs, IN_X, mem, pressed, saveAs, shrink, used } from '@/lib/browser';
+import { asUrl, bytes, countAs, IN_X, leave, mem, pressed, saveAs, shrink, used } from '@/lib/browser';
 import { REPO } from '@/lib/config';
 import { unzip } from '@/lib/import.js';
 import { whoIs } from '@/lib/people';
@@ -65,11 +65,14 @@ async function look() {
 }
 
 // The family's copy
-const picture = async (id: string, size = 900) => { const f = await (await fetch(at(`/pages/${id}`))).blob(); return asUrl(await shrink(new File([f], id, { type: f.type }), size, 0)); };
+const picture = async (id: string, size = 900) => { const f = await (await answered(`/pages/${id}`)).blob(); return asUrl(await shrink(new File([f], id, { type: f.type }), size, 0)); };
 /** What they wrote. Saying who they are in the tree isn't a comment. */
 const told = async () => (family ? family.notes() : []);
 const keep = async (share: FamilyLink | null) => { await api('/api/share', { share }); app.set({ s: { ...kept(), share } }); };
-const packed = async (b: Blob) => bytes(await new Response(b.stream().pipeThrough(new CompressionStream('gzip'))).blob());
+const packed = (b: Blob) => new Response(b.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+const room = (sizes: number[]) => api<{ rooms: { name: string; at: string }[] }>('/api/room', { sizes });
+/** One file, for a message: waiting in the storage, or inside it. */
+const sent = async (b: Blob): Promise<Record<string, string>> => { const left = await leave([b], room); return left ? { left: left[0] } : { file: await bytes(b) }; };
 /** What gets lost on the way is asked for again: one picture that never comes back, out of hundreds, used to stop everything. */
 async function again<V>(f: () => Promise<V>, wait = 120_000): Promise<V> {
   for (let i = 0; ; i++) {
@@ -81,21 +84,23 @@ async function again<V>(f: () => Promise<V>, wait = 120_000): Promise<V> {
   }
 }
 /** Pictures go in groups, as many as fit in one message. One by one, a big family waits ten minutes. */
-async function addPages(list: { name: string; get: () => Promise<string | null> }[], tell: (x: string) => void) {
+async function addPages(list: { name: string; get: () => Promise<Blob | null> }[], tell: (x: string) => void) {
   const pages: Record<string, string> = {};
-  let group: [string, string][] = [], size = 0, n = 0;
+  let group: [string, Blob][] = [], size = 0, n = 0;
   const go = async () => {
     if (!group.length) return;
     const now = group; group = []; size = 0;
-    const ids = (await again(() => api<{ pages: string[] }>('/api/pages', { files: now.map(([, data]) => data) }))).pages;
+    const files = now.map(([, b]) => b);
+    // What was left there goes once it's asked for, so each try leaves it again.
+    const ids = (await again(async () => { const left = await leave(files, room); return api<{ pages: string[] }>('/api/pages', left ? { left } : { files: await Promise.all(files.map(bytes)) }); })).pages;
     for (const [i, [name]] of now.entries()) pages[name] = ids[i];
   };
   for (let i = 0; i < list.length; i += 6) {
     for (const [name, data] of await Promise.all(list.slice(i, i + 6).map(async (x) => [x.name, await again(x.get)] as const))) {
       n++;
       if (!data) continue;
-      if (size + data.length > 3_000_000 || group.length === 40) await go();
-      group.push([name, data]); size += data.length;
+      if (size + data.size > 2_200_000 || group.length === 40) await go();
+      group.push([name, data]); size += data.size;
     }
     tell(`${n} / ${list.length}`);
   }
@@ -119,8 +124,8 @@ async function gather(tell: (x: string) => void) {
   const share = kept().share;
   if (!family || !share) return;
   const from = family, { value } = await from.open(), all = [...new Set([...(value.data.pictures ?? []).map((p) => p.file), ...Object.values(value.data.people).map((p) => p.photo)].filter((x) => x !== undefined))].filter(Boolean);
-  const pages = await addPages(all.map((name) => ({ name, get: async () => (await from.picture(name)).split(',')[1] })), tell);
-  await api('/api/gather', { file: await packed(new Blob([JSON.stringify(value.data)])), pages });
+  const pages = await addPages(all.map((name) => ({ name, get: async () => (await fetch(await from.picture(name))).blob() })), tell);
+  await api('/api/gather', { ...await sent(await packed(new Blob([JSON.stringify(value.data)]))), pages });
   await load();
   await publish({ ...share, ...kept().share, whole: true }, true);
 }
@@ -134,7 +139,7 @@ async function sync() {
 }
 
 const host: Host = {
-  online: true, at,
+  online: true, at, sent,
   did(path) { if (/\/(check|task|root|photo|undo|merge|apart)$/.test(path)) void heard({ type: 'account' }); },
   failed(e) { if (e.code !== 'enter') return false; if (!ours.get().door) { countAs('door'); used('door_opened'); } ours.set({ door: true }); return true; },
   changed() {
@@ -157,13 +162,13 @@ const host: Host = {
   },
   /** Trees are text, so they shrink a lot on the way. */
   async pack(f, tell) {
-    if (!/\.(zip|gdz)$/i.test(f.name)) return { file: await packed(f) };
+    if (!/\.(zip|gdz)$/i.test(f.name)) return sent(await packed(f));
     // The pictures of a zip go one by one, and then the tree says where each one belongs.
     const inside = (await unzip(new Uint8Array(await f.arrayBuffer()), /\.(jpe?g|png|webp)$/i).catch(() => null)) as Map<string, Uint8Array<ArrayBuffer>> | null, tree = inside && [...inside].find(([n]) => /\.ged$/i.test(n))?.[1];
-    if (!inside || !tree) return { file: await bytes(f) };
+    if (!inside || !tree) return sent(f);
     const text = new TextDecoder('latin1').decode(tree), shots = [...inside].filter(([n]) => !/\.ged$/i.test(n) && text.includes(n.split('/').pop() ?? n));
-    const pages = await addPages(shots.map(([name, b]) => ({ name: name.split('/').pop() ?? name, get: async () => { const type = /png$/i.test(name) ? 'image/png' : /webp$/i.test(name) ? 'image/webp' : 'image/jpeg', small = await shrink(new File([b], name, { type }), 2600).catch(() => null); return small && await bytes(small); } })), tell);
-    return { file: await packed(new Blob([tree])), pages };
+    const pages = await addPages(shots.map(([name, b]) => ({ name: name.split('/').pop() ?? name, get: async () => { const type = /png$/i.test(name) ? 'image/png' : /webp$/i.test(name) ? 'image/webp' : 'image/jpeg', small = await shrink(new File([b], name, { type }), 2600).catch(() => null); return small; } })), tell);
+    return { ...await sent(await packed(new Blob([tree]))), pages };
   },
 };
 

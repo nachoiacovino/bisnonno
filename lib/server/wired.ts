@@ -44,6 +44,8 @@ const pictures: Store = {
   async get(path) { const b = await blobs.get(path); return b && { text: b.toString('utf8'), tag: '' }; },
   put: (path, text) => blobs.put(path, text, 'text/plain'),
   del: blobs.del,
+  link: (path) => blobs.link(path, { type: 'text/plain' }),
+  room: blobs.room,
 };
 
 let made: ReturnType<typeof makeOnline>, guard: ReturnType<typeof makeDoor>, door: ReturnType<typeof makeOutside>, counts: ReturnType<typeof usage>, post: ReturnType<typeof mail>, begin: ReturnType<typeof start>, desk: ReturnType<typeof makeAdmin>, office: ReturnType<typeof makeOffice>;

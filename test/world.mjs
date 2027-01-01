@@ -21,7 +21,9 @@ export async function world() {
   await pgl.exec(schema);
   const db = { query: (t, v) => pgl.query(t, v), tx: (fn) => pgl.transaction((x) => fn((t, v) => x.query(t, v))) };
   const files = new Map();
-  const blobs = { get: async (p) => files.get(p) ?? null, put: async (p, b) => { files.set(p, Buffer.from(b)); }, del: async (l) => { for (const p of l) files.delete(p); }, clear: async (x) => { for (const k of files.keys()) if (k.startsWith(x)) files.delete(k); } };
+  const blobs = { get: async (p) => files.get(p) ?? null, put: async (p, b) => { files.set(p, Buffer.from(b)); }, del: async (l) => { for (const p of l) files.delete(p); }, clear: async (x) => { for (const k of files.keys()) if (k.startsWith(x)) files.delete(k); }, origin: 'https://files.example', link: async (p, how = {}) => `https://files.example/${p}?${new URLSearchParams({ read: 1, ...(how.type && { type: how.type }) })}`, room: async (p, size) => `https://files.example/${p}?room=${size}` };
+  /** The storage, as somebody outside sees it: only with the address it gave, and only for what that one is for. */
+  const far = async (at, { method = 'GET', body } = {}) => { const u = new URL(at), p = u.pathname.slice(1), b = body === undefined ? null : Buffer.from(body); if (u.origin !== blobs.origin) throw new Error('not the storage'); if (method === 'PUT') { if (Number(u.searchParams.get('room')) !== b.length) return new Response('', { status: 403 }); files.set(p, b); return new Response(''); } if (!u.searchParams.get('read')) return new Response('', { status: 403 }); return files.has(p) ? new Response(files.get(p)) : new Response('', { status: 404 }); };
   const door = makeDoor({ db, secret: 's'.repeat(40) });
   // Google, answering whatever the test left in says.
   const says = {}, heard = [], jwt = (c) => `x.${Buffer.from(JSON.stringify(c)).toString('base64url')}.x`;
@@ -75,5 +77,5 @@ export async function world() {
     const set = r.headers.getSetCookie();
     return { go, to, sent: heard.at(-1), status: r.status, where: r.headers.get('location'), set, cookie: set.find((c) => /^__Host-bisnonno=/.test(c))?.split(';')[0] };
   }
-  return { research, followed, quiet, mailer, mails, mailed, counts, counted, go, net, shared, origin, db, files, trip, app, door, call, person, close: () => pgl.close() };
+  return { far, blobs, research, followed, quiet, mailer, mails, mailed, counts, counted, go, net, shared, origin, db, files, trip, app, door, call, person, close: () => pgl.close() };
 }

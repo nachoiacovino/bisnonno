@@ -29,6 +29,8 @@ export interface Host {
   at: (path: string) => string;
   /** Makes a file ready to send. */
   pack?: (f: File, tell: (x: string) => void) => Promise<Record<string, unknown>>;
+  /** One file, the way this place wants it in a message. */
+  sent?: (b: Blob) => Promise<Record<string, unknown>>;
   /** Something was asked for. Nobody tells the website's page that it changed anything. */
   did?: (path: string) => void;
   /** Says yes when it takes care of an error. */
@@ -143,7 +145,9 @@ export async function login() {
   set({ note: null });
   try { const { url } = await api<{ url: string }>('/api/login', {}); set({ waiting: true }); if (w) { w.opener = null; w.location = url; } else location.href = url; } catch (e) { w?.close(); trouble(e); }
 }
-export async function setPhoto(id: string, f: File | null) { set({ note: null }); await api('/api/photo', { id, file: f && (await bytes(await shrink(f, 1000))) }); }
+/** On this computer a file goes inside the message. */
+const inside = async (b: Blob) => ({ file: await bytes(b) });
+export async function setPhoto(id: string, f: File | null) { set({ note: null }); await api('/api/photo', { id, ...(f ? await (host.sent ?? inside)(await shrink(f, 1000)) : { file: null }) }); }
 
 /** Two people who are one. Whoever sees it can take it back: online it's in the history, and on this computer the server remembers the last one. */
 export const joiner = {
