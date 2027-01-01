@@ -5,6 +5,7 @@
  *   owner  only in the owner's link: replace the tree, remove comments, delete everything
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { MAX_PICS } from './limits.js';
 
 export interface Store {
   get(path: string): Promise<{ text: string; tag: string } | null>;
@@ -26,8 +27,8 @@ interface Note { id: string; at: string; data: string; by: string; own?: true }
 /** loose: parts of a big tree that arrived and aren't in use yet. young: when each picture arrived that no version has used yet. */
 interface Meta { gate: string; owner: string; made: string; changed: string; notes: Note[]; pics?: string[]; loose?: string[]; young?: Record<string, number> }
 
-/** A message can't be bigger than this, so a bigger tree comes in parts: the first one in the database, and the others next to the photos. Five parts are about 250,000 people. An account holds 1000 pictures, so the link that follows it has to fit them all. */
-export const MAX_TREE = 4_000_000, MAX_PICS = 1200;
+/** A message can't be bigger than this, so a bigger tree comes in parts: the first one in the database, and the others next to the photos. Five parts are about 250,000 people. */
+export const MAX_TREE = 4_000_000;
 const MAX_PARTS = 5;
 /** The app and our server can be sending a new version at the same time. Neither takes away what the other has just brought. */
 const YOUNG = 15 * 60_000;

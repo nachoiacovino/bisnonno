@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { test } from 'node:test';
-import { Conflict, MAX_PICS, No, trees } from '../lib/trees.ts';
+import { MAX_PICS } from '../lib/limits.js';
+import { Conflict, No, trees } from '../lib/trees.ts';
 import { forFamily, Shared, withoutLiving } from '../lib/vault.js';
 
 /** Storage that behaves like the real one: a write with an old tag is refused. */
@@ -166,10 +168,13 @@ test('somebody alive shows where they were born only when the file says so, and 
 });
 
 test('a full tree can be replaced by another full one, and the old pictures leave', async () => {
-  const { store } = setup(), api = trees(store), gate = 'g'.repeat(43), owner = 'o'.repeat(43), { id } = await api.create({ tree: 'x', gate, owner }, ME), fill = async (n) => { const out = []; for (let i = 0; i < n; i++) out.push((await api.picture({ id, gate, owner, data: 'p' })).pic); return out; };
+  const { store } = setup(), api = trees(store), gate = 'g'.repeat(43), owner = 'o'.repeat(43), { id } = await api.create({ tree: 'x', gate, owner }, ME), at = `trees/${id}.json`;
+  // All but the last one go straight in, as if they had just arrived: thousands one by one take a while.
+  const fill = async (n) => { const x = store.files.get(at), m = JSON.parse(x.text), out = Array.from({ length: n - 1 }, () => randomBytes(9).toString('base64url')); for (const p of out) { store.files.set(`trees/${id}/${p}.txt`, { text: 'p', tag: '1' }); (m.young ??= {})[p] = Date.now(); } m.pics = [...(m.pics ?? []), ...out]; store.files.set(at, { ...x, text: JSON.stringify(m) }); return [...out, (await api.picture({ id, gate, owner, data: 'p' })).pic]; };
   const old = await fill(MAX_PICS);
   await api.replace({ id, gate, owner, tree: 'x', pics: old });
   const now = await fill(MAX_PICS);
+  await assert.rejects(api.picture({ id, gate, owner, data: 'p' }), status(400));
   await api.replace({ id, gate, owner, tree: 'y', pics: now });
   assert.equal([...store.files.keys()].filter((k) => k.startsWith(`trees/${id}/`)).length, MAX_PICS);
   await assert.rejects(api.replace({ id, gate, owner, tree: 'y', pics: [...now, 'one'] }), status(400));
