@@ -224,7 +224,8 @@ test('one account never reaches another', async (t) => {
   assert.equal((await ana.state()).family.questions, undefined);
   // Files left for one never land in the other, and a file's address can't be changed to somebody else's.
   const at = async (x) => /https:\S+\/api\/drop\/[\w-]{43}/.exec(String(await x.use('upload_link')))[0].slice(w.origin.length), drop = await at(a);
-  const { page } = await (await w.go(`${drop}/scan.png`, { method: 'PUT', body: Buffer.from(PNG, 'base64') })).json();
+  const { page, next_time: hint } = await (await w.go(`${drop}/scan.png`, { method: 'PUT', body: Buffer.from(PNG, 'base64') })).json();
+  assert.ok(hint.includes(`at="${w.origin}${drop}"; up() {`), 'and the way that doesn\'t go through here');
   assert.ok((await a.see('list', { what: 'loose_pages' })).loose_pages.some((x) => x.page === page));
   assert.equal((await b.see('list', { what: 'loose_pages' })).loose_pages.length, 0);
   assert.equal((await w.go(drop, { method: 'PUT', body: '<svg onload=x>' })).status, 400);
@@ -247,7 +248,8 @@ test('a file goes straight to the storage, and only the one it was meant for tak
   assert.equal((await w.far(text, { method: 'PUT', body: png })).status, 200);
   assert.equal((await w.far(text)).status, 403, 'an address to leave a file doesn\'t open it');
   assert.equal((await left(other, name)).status, 400, 'it isn\'t Bea\'s');
-  const { page } = await (await left(drop, name)).json();
+  const { page, next_time: hint } = await (await left(drop, name)).json();
+  assert.equal(hint, undefined);
   assert.equal(String(await a.use('look_at_page', { page, link: true })).includes(page), true);
   assert.equal(w.files.size, 1, 'nothing stays behind');
   assert.equal((await left(drop, name)).status, 400, 'once');
