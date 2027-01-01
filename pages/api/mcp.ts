@@ -17,7 +17,7 @@ export default async function mcp(req: NextApiRequest, res: NextApiResponse) {
   res.status(r.status);
   r.headers.forEach((v, k) => { res.setHeader(k, v); });
   res.setHeader('Vary', 'Accept-Encoding');
-  const packs = url.searchParams.get('packed') === '1' && body.length > WORTH && /\bgzip\b/.test(h.get('accept-encoding') ?? '');
+  const packs = body.length > WORTH && /\bgzip\b/.test(h.get('accept-encoding') ?? '');
   if (packs) res.setHeader('Content-Encoding', 'gzip');
   res.end(packs ? await pack(body) : body);
 }
