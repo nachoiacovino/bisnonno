@@ -113,7 +113,8 @@ test('files wait in the storage until the tree takes them', async (t) => {
   const two = await leave(ana, png, png);
   assert.equal((await bea.post('pages', { left: two })).status, 400, 'they are Ana\'s');
   assert.equal((await ana.post('pages', { left: two })).body.pages.length, 2);
-  assert.equal(w.files.size, 2, 'nothing stays behind');
+  const storedPages = () => [...w.files.keys()].filter((k) => k.startsWith('pages/') || k.startsWith('incoming/')).length;
+  assert.equal(storedPages(), 2, 'nothing stays behind');
   assert.equal((await ana.post('pages', { left: two })).status, 400, 'once');
   const ged = gzipSync('0 HEAD\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Rosa /Prova/\n1 DEAT\n0 TRLR\n');
   assert.equal((await ana.post('import', { left: (await leave(ana, ged))[0], name: 'a.ged' })).body.people, 1);
@@ -161,13 +162,14 @@ test('bringing a tree, photos and history', async (t) => {
   assert.equal(new Set(many.body.pages).size, 3);
   assert.equal((await ana.state()).version, before + 1);
   for (const p of many.body.pages) assert.equal((await ana.get(`pages/${p.replace('.', '-')}`)).headers.get('content-type'), 'image/png');
-  const files = w.files.size;
+  const pageFiles = () => [...w.files.keys()].filter((k) => k.startsWith('pages/'));
+  const files = pageFiles().length;
   for (const bad of [[], [PNG, Buffer.from('<svg/>').toString('base64')], Array(41).fill(PNG), undefined, [PNG, 7]]) assert.equal((await ana.post('pages', { files: bad })).status, 400);
-  assert.deepEqual([w.files.size, (await ana.state()).version], [files, before + 1]);
+  assert.deepEqual([pageFiles().length, (await ana.state()).version], [files, before + 1]);
   // What comes along with a link and nobody uses doesn't stay.
   const [one, two, three] = many.body.pages, from = { people: {}, links: [], sources: {}, pictures: [{ file: 'a', title: 'The square', people: [] }] };
   assert.equal((await ana.post('gather', { file: gzipSync(JSON.stringify(from)).toString('base64'), pages: { a: one, b: two } })).body.photos, 1);
-  assert.deepEqual([[one, two, three].map((p) => [...w.files.keys()].some((f) => f.endsWith(`/${p}`))), w.files.size], [[true, false, true], files - 1]);
+  assert.deepEqual([[one, two, three].map((p) => pageFiles().some((f) => f.endsWith(`/${p}`))), pageFiles().length], [[true, false, true], files - 1]);
   assert.equal((await w.db.query('select count(*)::int as n from pages where id = $1', [two])).rows[0].n, 0);
   assert.equal((await ana.get(`pages/${photo.replace('.', '-')}`)).status, 200);
   assert.equal((await ana.post('import', { file: gzipSync('0 HEAD\n'.repeat(9_000_000)).toString('base64'), name: 'a.ged' })).status, 400);
@@ -188,7 +190,9 @@ test('deleting an account leaves nothing', async (t) => {
   assert.equal((await ana.get('state')).status, 401);
   for (const table of ['users', 'trees', 'sessions', 'pages']) assert.equal((await w.db.query(`select count(*)::int as n from ${table}`)).rows[0].n, 1, table);
   for (const table of ['chat', 'log', 'history', 'changes']) assert.equal((await w.db.query(`select count(*)::int as n from ${table}`)).rows[0].n, 0, table);
-  assert.equal(w.files.size, 1);
+  const beaTree = (await w.db.query('select id from trees')).rows[0].id;
+  assert.ok([...w.files.keys()].every((k) => k.includes(`/${beaTree}/`)), 'only Bea\'s files remain');
+  assert.equal([...w.files.keys()].filter((k) => k.startsWith('pages/')).length, 1);
   assert.ok(readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8').match(/on delete cascade/g).length >= 9);
 });
 
@@ -219,14 +223,28 @@ test('a big tree is kept packed, travels light, and can still be changed and und
   for (let i = 1; i * 2 + 1 <= N; i++) rows.push(`0 @F${i}@ FAM`, `1 HUSB @I${i * 2}@`, `1 WIFE @I${i * 2 + 1}@`, `1 CHIL @I${i}@`);
   assert.equal((await ana.post('import', { file: Buffer.from(['0 HEAD', '1 CHAR UTF-8', ...rows, '0 TRLR'].join('\n')).toString('base64'), name: 'big.ged' })).body.people, N);
   const { rows: [{ data }] } = await w.db.query('select data from trees where user_id = (select id from users where email = $1)', ['ana@example.com']);
-  assert.deepEqual(Object.keys(data), ['packed']);
+  assert.equal(typeof data.at, 'string');
+  assert.equal(data.n, N);
+  assert.ok(w.files.has(data.at), 'tree blob stored compressed in R2');
+  assert.ok(JSON.stringify(data).length < 200, 'Postgres row stays tiny');
   const f = (await ana.state()).family, id = f.people[f.root].id, other = Object.keys(f.people)[9];
   assert.equal(Object.keys(f.people).length, N);
   await ana.post('root', { id: other });
   assert.equal((await ana.state()).family.root, other);
   const { changes } = (await ana.get('changes')).body;
+  // Undo patch is also stored off-DB in R2 with a compact summary in Postgres.
+  const { rows: [{ patch }] } = await w.db.query('select patch from changes where id = $1', [changes[0].id]);
+  assert.equal(typeof patch.at, 'string');
+  assert.ok(w.files.has(patch.at));
   assert.equal((await ana.post('undo', { id: changes[0].id })).status, 200);
   assert.equal((await ana.state()).family.root, id);
+  // After 3+ writes, only the current and immediately previous tree blobs remain in R2 (older ones cleaned up).
+  const treeBlobs = [...w.files.keys()].filter((k) => k.startsWith('trees/'));
+  assert.equal(treeBlobs.length, 2, 'keeps current + previous tree blob, prunes older');
+  // Legacy inline packed JSON in Postgres still loads cleanly.
+  const { pack } = await import('../lib/server/packed.js');
+  await w.db.query('update trees set data = $1 where user_id = (select id from users where email = $2)', [pack(JSON.stringify(f)), 'ana@example.com']);
+  assert.equal(Object.keys((await ana.state()).family.people).length, N);
   const { light } = await import('../lib/server/packed.js'), text = JSON.stringify(f), ask = (headers) => light(new Request('https://x.example', { headers }), text, {});
   assert.equal(gunzipSync(Buffer.from(await ask({ 'x-unpacks': 'gzip' }).arrayBuffer())).toString(), text);
   // Whoever doesn't say they can unpack it gets it as it is.

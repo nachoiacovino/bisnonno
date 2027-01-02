@@ -251,11 +251,12 @@ test('a file goes straight to the storage, and only the one it was meant for tak
   const { page, next_time: hint } = await (await left(drop, name)).json();
   assert.equal(hint, undefined);
   assert.equal(String(await a.use('look_at_page', { page, link: true })).includes(page), true);
-  assert.equal(w.files.size, 1, 'nothing stays behind');
+  const storedPages = () => [...w.files.keys()].filter((k) => k.startsWith('pages/') || k.startsWith('incoming/')).length;
+  assert.equal(storedPages(), 1, 'nothing stays behind');
   assert.equal((await left(drop, name)).status, 400, 'once');
   // What isn't a picture is taken away, and not kept.
   const svg = (await room(drop, 11)).text; await w.far(svg, { method: 'PUT', body: '<svg/>01234' });
-  assert.equal((await left(drop, new URL(svg).pathname.split('/').pop())).status, 400); assert.equal(w.files.size, 1);
+  assert.equal((await left(drop, new URL(svg).pathname.split('/').pop())).status, 400); assert.equal(storedPages(), 1);
   for (const size of [0, -1, 1.5, 'x', 4_000_000]) assert.equal((await room(drop, size)).status, 400, `${size}`);
   for (const as of ['../../pages/a', '', 'x']) assert.equal((await left(drop, as)).status, 400, as);
   assert.equal((await room(`/api/drop/${'x'.repeat(43)}`, 10)).status, 404);
@@ -727,7 +728,8 @@ test('uncertain handwriting marks show up in check_tree and list uncertain, neve
   const live = idIn(await a.use('save_person', { name: 'Luna Viva', sex: 'F', living: true }));
   const hush = idIn(await a.use('add_source', { kind: 'memory', title: 'Private note', says: 'Maybe [?SecretTown]', told_by: 'Ana' }));
   // Attach the private source only to Luna Viva so quiet(t) hides it.
-  await w.db.query("update trees set data = jsonb_set(data, array['people', $1, 'sources'], $2::jsonb)", [live, JSON.stringify([hush])]);
+  const treeId = (await w.db.query('select id from trees where user_id = (select id from users where email = $1)', ['ana@example.com'])).rows[0].id;
+  await w.app.change(treeId, (tree) => { tree.data.people[live].sources = [hush]; tree.save(); });
   const listed = (await a.see('list', { what: 'uncertain' })).uncertain;
   assert.equal(listed.length, 1);
   assert.deepEqual([listed[0].id, listed[0].page, listed[0].has_boxes, listed[0].marks], [act, page, true, ['[?Kampen]', '[Miller|Muller]', '[illegible]']]);
@@ -801,13 +803,14 @@ test('batch uploads on /api/drop/ commit many scans in one change', async (t) =>
   assert.equal(r.status, 200);
   const { pages } = await r.json();
   assert.deepEqual([pages.length, new Set(pages).size, (await ana.state()).version], [3, 3, before + 1]);
-  assert.equal(w.files.size, 3, 'incoming files are cleaned up');
+  const storedPages = () => [...w.files.keys()].filter((k) => k.startsWith('pages/') || k.startsWith('incoming/')).length;
+  assert.equal(storedPages(), 3, 'incoming files are cleaned up');
   // Invalid file in a batch saves nothing and cleans up incoming files.
   const badRooms = (await (await w.go(`${drop}?rooms=${png.length},11`)).json()).rooms;
   await w.far(badRooms[0].at, { method: 'PUT', body: png });
   await w.far(badRooms[1].at, { method: 'PUT', body: '<svg/>01234' });
   assert.equal((await w.go(`${drop}?left=${badRooms.map((x) => x.name).join(',')}`, { method: 'POST' })).status, 400);
-  assert.equal(w.files.size, 3);
+  assert.equal(storedPages(), 3);
   assert.equal((await w.go(`${drop}?rooms=${Array(41).fill(10).join(',')}`)).status, 400);
   // GET /mcp with a Bearer token returns 405 without touching auth/DB.
   assert.equal((await w.go('/mcp', { headers: { authorization: 'Bearer not-checked' } })).status, 405);

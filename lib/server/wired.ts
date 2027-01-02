@@ -43,14 +43,30 @@ const db = {
 
 const blobs = r2({ endpoint: env.R2_ENDPOINT, bucket: env.R2_BUCKET, id: env.R2_ACCESS_KEY_ID, secret: env.R2_SECRET_ACCESS_KEY });
 
-/** Shared trees and comments: many small writes, so they live in the database. */
+/** Shared trees: tiny metadata & comments (with optimistic lock) live in Postgres; large encrypted tree blobs (.txt) live in Cloudflare R2 (zero egress) with fallback to legacy Postgres rows. */
 const shared: Store = {
-  async get(path) { const { rows } = await db.query('select body, tag from shared where path = $1', [path]); return rows.length ? { text: rows[0].body, tag: String(rows[0].tag) } : null; },
+  async get(path) {
+    if (path.endsWith('.txt')) {
+      const b = await blobs.get(`shared/${path}`);
+      if (b) return { text: b.toString('utf8'), tag: '' };
+    }
+    const { rows } = await db.query('select body, tag from shared where path = $1', [path]);
+    return rows.length ? { text: rows[0].body, tag: String(rows[0].tag) } : null;
+  },
   async put(path, text, tag) {
+    if (path.endsWith('.txt') && !tag) {
+      await blobs.put(`shared/${path}`, text, 'text/plain');
+      await db.query('delete from shared where path = $1', [path]);
+      return;
+    }
     if (!tag) return void await db.query('insert into shared (path, body) values ($1, $2) on conflict (path) do update set body = excluded.body, tag = shared.tag + 1', [path, text]);
     if (!(await db.query('update shared set body = $2, tag = tag + 1 where path = $1 and tag = $3', [path, text, tag])).rowCount) throw new Conflict();
   },
-  del: async (paths) => { await db.query('delete from shared where path = any($1)', [paths]); },
+  del: async (paths) => {
+    const txts = paths.filter((p) => p.endsWith('.txt'));
+    if (txts.length) await blobs.del(txts.map((p) => `shared/${p}`));
+    await db.query('delete from shared where path = any($1)', [paths]);
+  },
 };
 /** Their photos are bigger and never change: each one has a name nobody used before. */
 const pictures: Store = {
