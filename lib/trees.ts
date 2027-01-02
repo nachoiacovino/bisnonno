@@ -32,7 +32,7 @@ export const MAX_TREE = 4_000_000;
 const MAX_PARTS = 5;
 /** The app and our server can be sending a new version at the same time. Neither takes away what the other has just brought. */
 const YOUNG = 15 * 60_000;
-const MAX_NOTE = 12_000, MAX_NOTES = 1000, MAX_PIC = 900_000;
+const MAX_NOTE = 12_000, MAX_NOTES = 1000, MAX_PIC = 1_800_000;
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 const same = (secret: unknown, hashed: string) => typeof secret === 'string' && timingSafeEqual(Buffer.from(hash(secret)), Buffer.from(hashed));
 const text = (v: unknown, max: number, what: string) => { if (typeof v !== 'string' || !v || v.length > max || !/^[\w-]+$/.test(v)) throw new No(400, `Wrong ${what}`); return v; };

@@ -10,12 +10,14 @@ import { AllTalk, type Speaker, TalkAbout } from '@/components/tree/talk';
 import { Copy, Sure } from '@/components/windows';
 import { useCounting } from '@/hooks/use-counting';
 import { useExternalSync } from '@/hooks/use-external-sync';
-import { asUrl, bytes, countAs, IN_X, leave, mem, pressed, saveAs, shrink, used } from '@/lib/browser';
+import { asUrl, bytes, countAs, IN_X, kindOf, leave, mem, pressed, saveAs, shrink, used } from '@/lib/browser';
 import { REPO } from '@/lib/config';
+import { paths } from '@/lib/i18n';
 import { unzip } from '@/lib/import.js';
 import { whoIs } from '@/lib/people';
 import { isLang } from '@/lib/langs.js';
 import { pace } from '@/lib/often.js';
+import { known, plain } from '@/lib/plain.js';
 import { howMuch, toSay } from '@/lib/said.js';
 import { count, inApp as T, lang, LANGS } from '@/lib/say';
 import { each } from '@/lib/shared.js';
@@ -45,7 +47,16 @@ const readsIn = (s: FamilyLink) => [s.reads, s.lang].find(isLang) ?? lang;
 const linkTo = (s: FamilyLink, more?: { owner: boolean }) => open(s).link(location.origin + PAGES[readsIn(s)], more);
 // No dots: the site sends anything that looks like a file somewhere else.
 const at = (path: string) => { const [p, q] = path.split('?'); return `/api/app/${p.replace(/^\/(api\/)?/, '').replace('.', '-')}/${q ? `?${q}` : ''}`; };
-const failed = () => { used('problem_shown', { what: 'failed' }); return T('It didn\'t work. Try again in a minute.', 'No funcionó. Probá en un minuto.', 'Не получилось. Попробуйте через минуту.'); };
+const failed = (where = 'app', e?: unknown) => {
+  const { message = '', status, code } = (e ?? {}) as { message?: string; status?: number; code?: string };
+  used('problem_shown', { what: status === 0 || code === 'lost' ? 'lost' : status === 409 || code === 'busy' ? 'busy' : 'failed', where });
+  if (/too many pictures/.test(message)) return T('A tree can have up to 6,000 pictures.', 'Un árbol puede tener hasta 6000 imágenes.', 'В древе может быть не больше 6000 изображений.');
+  if (status === 0 || code === 'lost') return T('You seem to be offline. Try again in a minute.', 'Parece que no hay conexión. Probá en un minuto.', 'Похоже, нет интернета. Попробуйте через минуту.');
+  if (status === 429) return T('Too many tries in an hour. Try again later.', 'Demasiados intentos en una hora. Probá más tarde.', 'Слишком много попыток за час. Попробуйте позже.');
+  if (status === 413 || /Wrong tree/.test(message)) return T('This tree is too big to share.', 'Este árbol es demasiado grande para compartir.', 'Это древо слишком большое, чтобы им поделиться.');
+  if (message && (known(message) || (code === 'failed' && !/^Something broke|^failed$/i.test(message)))) return plain(message, lang) ?? message;
+  return T('It didn\'t work. Try again in a minute.', 'No funcionó. Probá en un minuto.', 'Не получилось. Попробуйте через минуту.');
+};
 
 /** Kept as plain text by an earlier version. */
 const readBefore = () => { try { return localStorage.getItem('bisnonno-read') ?? ''; } catch { return ''; } };
@@ -81,7 +92,7 @@ async function look() {
 }
 
 // The family's copy
-const picture = async (id: string, size = 900) => { const f = await (await answered(`/pages/${id}`)).blob(); return asUrl(await shrink(new File([f], id, { type: f.type }), size, 0)); };
+const picture = async (id: string, size = 900) => { const f = await (await answered(`/pages/${id}`)).blob(); return asUrl(await shrink(new File([f], id, { type: f.type || kindOf(id) }), size, 0, 580_000)); };
 /** What they wrote. Saying who they are in the tree isn't a comment. */
 const told = async () => (family ? family.notes() : []);
 const keep = async (share: FamilyLink | null) => { await api('/api/share', { share }); app.set({ s: { ...kept(), share } }); };
@@ -208,12 +219,14 @@ function Invite() {
   const called = useStore(ours, (x) => x.called), ourFamily = T('Our family', 'Nuestra familia', 'Наша семья'), [name, setName] = useState(called ?? ourFamily), [said, setSaid] = useState(''), [busy, setBusy] = useState(false);
   const make = async () => {
     setBusy(true); setSaid(T('Locking it…', 'Cifrando…', 'Шифруем…')); sharing = true;
+    let created: Shared | null = null;
     try {
       const title = name.trim() || ourFamily;
-      family = await Vault.create({ title, data: { people: {}, links: [], sources: {}, tasks: [], root: null } });
-      await publish({ id: family.id, key: family.key, owner: family.owner ?? '', title, pics: {}, version: 0, lang, whole: true });
+      created = await Vault.create({ title, data: { people: {}, links: [], sources: {}, tasks: [], root: null } });
+      family = created;
+      await publish({ id: created.id, key: created.key, owner: created.owner ?? '', title, pics: {}, version: 0, lang, whole: true }, false, (x) => setSaid(`${T('Locking it…', 'Cifrando…', 'Шифруем…')} ${x}`));
       ours.set({ notes: [] });
-    } catch (e) { console.error(e); setBusy(false); setSaid(failed()); } finally { sharing = false; }
+    } catch (e) { console.error(e); await created?.remove().catch(() => {}); family = null; setBusy(false); setSaid(failed('make link', e)); } finally { sharing = false; }
   };
   return (
     <>
@@ -230,7 +243,7 @@ function Reads({ share }: { share: FamilyLink }) {
   const s = useStore(app, (x) => x.s), [to, setTo] = useState<Lang>(readsIn(share)), [said, setSaid] = useState(''), tree = s?.family, log = s?.log;
   const texts = useMemo(() => (tree ? toSay(forFamily(tree, { whole: share.whole, log, title: share.title }).data) : []), [tree, log, share.whole, share.title]);
   const { ready, of } = howMuch(texts, to), left = of - ready, name = new Intl.DisplayNames([lang], { type: 'language' }).of(to) ?? LANGS[to];
-  const pick = async (l: Lang) => { setTo(l); setSaid(''); try { await keep({ ...(kept().share ?? share), reads: l }); } catch (e) { console.error(e); setSaid(failed()); } };
+  const pick = async (l: Lang) => { setTo(l); setSaid(''); try { await keep({ ...(kept().share ?? share), reads: l }); } catch (e) { console.error(e); setSaid(failed('link language', e)); } };
   return (
     <>
       <div data-press="copy link"><Copy key={to} value={linkTo({ ...share, reads: to })} /></div>
@@ -265,11 +278,11 @@ function Link({ share }: { share: FamilyLink }) {
     check().catch(() => {});
     return () => { here = false; };
   }, [], 'servidor');
-  const go = async (work: () => Promise<void>) => { setBusy(true); setSaid(''); sharing = true; try { await work(); } catch (e) { console.error(e); setSaid(failed()); return false; } finally { sharing = false; setBusy(false); } return true; };
-  const take = async (work: () => Promise<void>) => { if (!await go(work)) return; setOffer(null); setSaid(''); await load(); };
+  const go = async (work: () => Promise<void>, where = 'update link') => { setBusy(true); setSaid(''); sharing = true; try { await work(); } catch (e) { console.error(e); setSaid(failed(where, e)); return false; } finally { sharing = false; setBusy(false); } return true; };
+  const take = async (work: () => Promise<void>, where = 'update link') => { if (!await go(work, where)) return; setOffer(null); setSaid(''); await load(); };
   /** The link and its comments stay. Only what it shows changes. */
   const instead = async () => { const now = kept().share; if (!now) return; family ??= open(now); await publish({ ...now, whole: true }, true, setSaid); };
-  const save = async () => { if (await go(() => saveOld(setSaid))) { setSaved(true); setSaid(''); } };
+  const save = async () => { if (await go(() => saveOld(setSaid), 'save old file')) { setSaved(true); setSaid(''); } };
   return (
     <>
       <p className="mb-3">{T('Send them this link. Whoever has it sees the tree, answers your questions and comments, without an account. We email you when they write.', 'Mandales este enlace. Quien lo tenga ve el árbol, responde tus preguntas y comenta, sin cuenta. Te avisamos por email cuando escriban.', 'Отправьте родным эту ссылку. Все, у кого она есть, видят древо, отвечают на вопросы и пишут комментарии без регистрации. Когда кто-то напишет, мы сообщим вам по почте.')}</p>
@@ -290,7 +303,7 @@ function Link({ share }: { share: FamilyLink }) {
           </div>
           <div className="mt-4">
             <Small>{T('Or bring its scans, photos, places, stories and people into your account. Nothing that is already here is lost.', 'O traer sus documentos, fotos, lugares, historias y personas a tu cuenta. No se pierde nada de lo que ya está acá.', 'Или перенести из него документы, фото, места, истории и людей в аккаунт. Ничего из того, что здесь есть, не пропадёт.')}</Small>
-            <p className="mt-2.5"><Button variant="line" data-press="bring everything" disabled={busy} onClick={() => void take(() => gather(setSaid))}>{T('Bring everything here', 'Traer todo acá', 'Перенести всё сюда')}</Button></p>
+            <p className="mt-2.5"><Button variant="line" data-press="bring everything" disabled={busy} onClick={() => void take(() => gather(setSaid), 'gather')}>{T('Bring everything here', 'Traer todo acá', 'Перенести всё сюда')}</Button></p>
           </div>
         </div>
       )}
@@ -310,7 +323,7 @@ const SeeIt = ({ share }: { share: FamilyLink }) => <a data-press="see as family
 function useSpeaker(): Speaker {
   const tree = useStore(app, (x) => x.s?.family), root = tree?.root ? tree.people[tree.root] : undefined, me = root?.living ? root : undefined;
   return {
-    me, name: mem.get('name', ''), keeps: true, mine: () => false, say: failed,
+    me, name: mem.get('name', ''), keeps: true, mine: () => false, say: (e) => failed('comment', e),
     async write(n) { if (!family) throw new Error('No link'); await family.note(n, secret()); mem.set('name', n.name); ours.set({ notes: await told() }); },
     async drop(n) { await family?.unnote(n.id, secret()); ours.set({ notes: ours.get().notes.filter((x) => x.id !== n.id) }); },
   };
@@ -360,7 +373,7 @@ async function choose(what: { mailed?: boolean; counted?: boolean }, path: strin
 /** Who came in, and the way out. */
 function Account() {
   const [busy, setBusy] = useState(false), [said, setSaid] = useState('');
-  const out = async () => { setBusy(true); setSaid(''); try { await api('/api/leave', {}); location.href = homePage(); } catch (e) { console.error(e); setBusy(false); setSaid(failed()); } };
+  const out = async () => { setBusy(true); setSaid(''); try { await api('/api/leave', {}); location.href = homePage(); } catch (e) { console.error(e); setBusy(false); setSaid(failed('sign out', e)); } };
   return <Section name={T('Account', 'Cuenta', 'Аккаунт')}><SignedIn busy={busy} out={() => { pressed('sign out', 'settings'); void out(); }}><b className="font-semibold">{kept().account.email}</b></SignedIn><p role="alert" className="text-[0.9rem] font-semibold text-stamp not-empty:mt-2">{said}</p></Section>;
 }
 function AccountSettings() {
@@ -396,7 +409,10 @@ function Door({ why }: { why?: string }) {
       {back && <p className="mt-3 bg-ground px-3.5 py-3">{T('The file you opened goes into your account when you come in.', 'El archivo que abriste pasa a tu cuenta cuando entres.', 'Открытый вами файл попадёт в аккаунт, когда вы войдёте.')} <a className="underline underline-offset-[0.2em] hover:text-stamp" href={back}>{T('Go back to it', 'Volver al archivo', 'Вернуться к нему')}</a></p>}
       <GoogleButton />
       {IN_X.test(navigator.userAgent) && <ForComputer />}
-      <p className="mb-4"><a data-press="look without account" className="underline underline-offset-[0.2em] hover:text-stamp" href={PAGES[lang]}>{T('Or look at a tree without an account', 'O mirá un árbol sin crear una cuenta', 'Или посмотрите древо без регистрации')}</a></p>
+      <p className="mb-4 flex flex-wrap gap-x-4 gap-y-1">
+        <a data-press="invented family" className="underline underline-offset-[0.2em] hover:text-stamp" href={paths.demo[lang === 'es' ? 'es' : 'en']}>{T('See an example tree', 'Ver un árbol de ejemplo', 'Посмотреть пример древа')}</a>
+        <a data-press="look without account" className="underline underline-offset-[0.2em] hover:text-stamp" href={PAGES[lang]}>{T('Open a file without an account', 'Abrir un archivo sin cuenta', 'Открыть файл без регистрации')}</a>
+      </p>
       <Small>{T('We only get your email address from Google. We store your tree so you can open it anywhere, and so the agent you connect can work on it. ', 'De Google recibimos solo tu email. Guardamos tu árbol para que lo abras en cualquier lado, y para que trabaje en él el agente que conectes. ', 'От Google мы получаем только ваш адрес почты. Древо хранится у нас, чтобы вы могли открыть его где угодно, а подключённый вами агент мог с ним работать. ')}<a className="underline underline-offset-[0.2em]" href={lang === 'es' ? '/es/privacidad/' : '/privacy/'}>{T('What we keep', 'Qué guardamos', 'Что мы храним (на английском)')}</a>.<br /><OtherLanguages />{REPO && <>{T(' Rather keep it at home? ', ' ¿Preferís tenerlo en casa? ', ' Хотите хранить всё у себя? ')}<a className="underline underline-offset-[0.2em]" href={REPO}>{T('Run it on your computer', 'Usalo en tu computadora', 'Запустите на своём компьютере')}</a>{T(', for free.', ', gratis.', ', это бесплатно.')}</>}</Small>
     </DoorPage>
   );

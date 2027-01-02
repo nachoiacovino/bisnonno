@@ -86,10 +86,12 @@ test('what somebody uses in the app goes with their number, and only what a page
   await ana.post('used', { name: 'tab_opened', tab: 'relatives', in: 'app' });
   await ana.post('used', { name: 'pressed', button: 'sign out', in: 'settings' });
   await ana.post('used', { name: 'agent_setup', step: 'copied address' });
-  for (const x of [{ name: 'tab_opened', tab: 'Rosa', in: 'app' }, { name: 'pressed', button: 'share', in: 'app', who: 'Rosa' }, { name: 'signed_up' }, { name: 'toString' }, {}, { name: 7 }]) assert.equal((await ana.post('used', x)).status, 200);
-  const all = await n();
+  await ana.post('used', { name: 'problem_shown', what: 'failed', where: 'make link' });
+  for (const x of [{ name: 'tab_opened', tab: 'Rosa', in: 'app' }, { name: 'pressed', button: 'share', in: 'app', who: 'Rosa' }, { name: 'problem_shown', what: 'failed', where: 'Rosa' }, { name: 'signed_up' }, { name: 'toString' }, {}, { name: 7 }]) assert.equal((await ana.post('used', x)).status, 200);
+  const all = await n(), problems = (await w.counted()).filter((e) => e.name === 'problem_shown');
   assert.deepEqual(all.map((e) => e.name), ['tab_opened', 'pressed', 'agent_setup']);
   assert.deepEqual([all[0].properties.tab, all[1].properties.in, all[2].properties.step], ['relatives', 'settings', 'copied address']);
+  assert.deepEqual(problems.map((e) => [e.properties.what, e.properties.where]), [['failed', 'make link']]);
   assert.ok(all.every((e) => e.profileId && e.profileId === all[0].profileId));
   // Turned off, or nobody who came in.
   await ana.post('counted', { on: false }); await ana.post('used', { name: 'tab_opened', tab: 'map', in: 'app' });

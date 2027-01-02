@@ -286,8 +286,7 @@ async function send(s: Shared, data: Family, files: Files, tell: (x: string) => 
     if (!sent.has(id)) {
       const whole = new File([bytes], 'x', { type: kindOf(p.path ?? '') });
       // Photos from a phone say where they were taken. Drawing them again leaves that out.
-      let small: Blob = whole.type === 'image/jpeg' || whole.size > 480_000 ? await shrink(whole, 1500, 0) : whole;
-      if (small.size > 600_000) small = await shrink(whole, 1000, 0);
+      const small = whole.type === 'image/jpeg' || whole.size > 480_000 ? await shrink(whole, 1500, 0, 580_000) : whole;
       const url = await asUrl(small);
       sent.set(id, await patiently(() => s.addPicture(url)));
     }
@@ -331,7 +330,7 @@ export async function setPhoto(p: Person, make: () => Promise<string | undefined
   await shared().replace({ title: get().title, data: next, kept: get().kept });
   set({ raw: next });
 }
-export const addPhoto = (p: Person, file: File) => setPhoto(p, async () => { const small = await shrink(file, 900); if (small.size > 480_000) throw new Error('big'); return shared().addPicture(await asUrl(small)); });
+export const addPhoto = (p: Person, file: File) => setPhoto(p, async () => { const small = await shrink(file, 900, undefined, 480_000); if (small.size > 480_000) throw new Error('big'); return shared().addPicture(await asUrl(small)); });
 /** Puts a tree in place of this one, also for the family when it's shared. */
 async function put(raw: Family, start: string | null, root: string | null) {
   if (get().shared) await shared().replace({ title: get().title, data: { ...raw, root: start }, kept: get().kept });

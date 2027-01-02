@@ -83,14 +83,14 @@ export async function api<V = Record<string, unknown>>(path: string, body?: unkn
 }
 /** The answer as it comes, for files. */
 export async function answered(path: string) { const r = await ask(host.at(path)); if (!r.ok) throw new Error(String(r.status)); return r; }
-function trouble(e: unknown) {
+function trouble(e: unknown, where = 'app') {
   const { code = '', message } = e as Code;
-  used('problem_shown', { what: PROBLEMS.includes(code) ? code : 'another' });
+  used('problem_shown', { what: PROBLEMS.includes(code) ? code : 'another', where });
   set({ waiting: false });
   if (/usage_limit_exceeded|insufficient_quota/.test(code)) return set({ live: null, limit: true });
   set({ note: (t.errors as Record<string, string>)[code] ?? plain(message, lang) ?? null, ...(get().s && toChat()) });
 }
-export const go = (work: Promise<unknown>) => { void work.catch(trouble); };
+export const go = (work: Promise<unknown>, where = 'app') => { void work.catch((e: unknown) => trouble(e, where)); };
 
 export const turn = (tab: Tab) => set({ tab, picked: null, spot: null, look: null });
 /** In the list of relatives they open next to it. From anywhere else, in the tree. */
@@ -109,7 +109,7 @@ export const asPicture = (s: Source): Picture => ({ paper: s.id, page: s.page, m
 export async function bringTree(f: File, replace = false) {
   closeAll();
   set({ asks: null, found: null });
-  if (!isTree(f)) { used('problem_shown', { what: 'wrong file' }); return set({ note: t.wrongFile }); }
+  if (!isTree(f)) { used('problem_shown', { what: 'wrong file', where: 'import' }); return set({ note: t.wrongFile }); }
   if (kept().family.root && !replace) return set({ asks: f });
   set({ note: t.bringing, ...toChat() });
   try {
@@ -117,7 +117,7 @@ export async function bringTree(f: File, replace = false) {
     set({ note: null, picked: null, tab: 'tree' });
     await load();
     set({ found: r });
-  } catch (e) { set({ note: null }); trouble(e); }
+  } catch (e) { set({ note: null }); trouble(e, 'import'); }
 }
 /** Pages, pictures or a whole tree, however they arrive: chosen, pasted or dropped. */
 export async function take(list: Iterable<File>) {

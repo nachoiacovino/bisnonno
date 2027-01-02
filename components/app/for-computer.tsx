@@ -61,7 +61,7 @@ export function ForComputer() {
         </form>
       )}
       <p role="status" className="mt-2 empty:hidden">{said}</p>
-      {asking && <p className="mt-1">{shares ? <Button variant="plain" onClick={() => void share()}>{T('Or send it to yourself another way', 'O mandátelo de otra manera', 'Или отправьте её себе иначе')}</Button> : <Button variant="plain" onClick={() => void copy()}>{T('Or copy the link', 'O copiá el enlace', 'Или скопируйте ссылку')}</Button>}</p>}
+      {asking && <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1">{shares && <Button variant="plain" onClick={() => void share()}>{T('Or share to Notes, WhatsApp…', 'O compartilo por WhatsApp, Notas…', 'Или отправить в заметки, мессенджер…')}</Button>}<Button variant="plain" onClick={() => void copy()}>{shares ? T('Copy link', 'Copiar enlace', 'Скопировать ссылку') : T('Or copy the link', 'O copiá el enlace', 'Или скопируйте ссылку')}</Button></p>}
     </div>
   );
 }

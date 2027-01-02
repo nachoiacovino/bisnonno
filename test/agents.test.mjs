@@ -738,3 +738,51 @@ test('uncertain handwriting marks show up in check_tree and list uncertain, neve
   await a.use('save_source', { id: act, rev: listed[0].rev, says: 'Born at Kampen to Miller', marks: [{ left: 0.2, top: 0.3, width: 0.3, height: 0.08, text: 'Kampen' }] });
   assert.equal((await a.see('check_tree')).uncertain_readings.total, 0);
 });
+
+test('harmless agent variations and uncertain dates work without avoidable refusals', async (t) => {
+  const w = await start(t), ana = await w.person('ana@example.com'), a = await ana.agent({ can: ['write', 'family'] });
+  // read_comments before a family link exists is not an error or rejection.
+  const empty = await a.see('read_comments');
+  assert.deepEqual([empty.shared, empty.waiting, empty.comments], [false, 0, []]);
+  const page = idIn(await a.use('add_page', { data: PNG }));
+  const act = idIn(await a.use('add_source', { kind: 'Record', title: 'Parish 1885-1935', says: 'Rosa born before 1890, married Antonio 1895, census 1888, census 1930, died after 1920. Another Rosa died 1940.', page }));
+  // Single top-level source inherited by birth, sex case/word normalized, numeric year stringified, empty optional fields ignored.
+  const rosa = idIn(await a.use('save_person', { name: 'Rosa Prova', sex: 'female', living: false, birth: { date: 'before 1890' }, death: { date: 'after 1920' }, sources: [act], notes: '' }));
+  const husband = idIn(await a.use('save_person', { name: 'Antonio Prova', sex: 'm', living: false, birth: { date: 'about 1875', sources: [act] }, sources: [act] }));
+  // Same name with a different death year is allowed as a separate person.
+  const other = idIn(await a.use('save_person', { name: 'Rosa Prova', sex: 'F', living: false, death: { date: 1940, sources: [act] } }));
+  assert.notEqual(other, rosa);
+  // Uncertain birth/death ranges allow events in 1888, 1930 and marriage in 1895; "married" normalizes to MARR.
+  const c1 = await a.use('save_event', { person: rosa, what: 'census', date: 1888, sources: [act] });
+  await a.use('save_event', { person: rosa, what: 'census', date: '1930', sources: [act] });
+  await a.use('save_event', { person: rosa, what: 'married', partner: husband, date: '1895', sources: [act] });
+  // Updating an existing event's text without re-sending sources keeps its sources.
+  await a.use('save_event', { id: idIn(c1), rev: revIn(c1), text: 'Household 12' });
+  // Updating an existing probable parent link without re-sending sources keeps its sources.
+  const kid = idIn(await a.use('save_person', { name: 'Lucia Prova', living: false, sources: [act] }));
+  const link = await a.use('save_parent', { child: kid, parent: rosa, grade: 'Probable', why: 'Parish', sources: [act] });
+  await a.use('save_parent', { child: kid, parent: rosa, grade: 'probable', why: 'Parish, page 4', rev: revIn(link) });
+  // save_place accepts lng and duplicate refusal includes rev.
+  const pl = idIn(await a.use('save_place', { name: 'Montefinto', lat: 40.6, lng: 15.1 }));
+  await no(a.use('save_place', { name: 'Montefinto', lat: 40.6, lon: 15.1 }), new RegExp(`${pl} \\(rev [\\w-]+\\)`));
+  // save_text accepts plural "questions".
+  await a.use('save_text', { what: 'questions', title: 'Where did they live?' });
+  // save_source on a proven link allows adding marks when unchanged title/says are re-sent.
+  await ana.post('check', { child: kid, parent: rosa, ok: true });
+  const src = (await a.see('list', { what: 'sources' })).sources.find((x) => x.id === act);
+  await a.use('save_source', { id: act, rev: src.rev, title: src.title, says: src.says, marks: [{ left: 0.1, top: 0.1, width: 0.4, height: 0.1, text: 'Rosa' }] });
+  // save_many supports set_photo rev chaining and mixed person>$step in drop_source.
+  const mem = idIn(await a.use('add_source', { kind: 'memory', title: 'Aunt Bea', says: 'Lucia and her father', told_by: 'Bea' }));
+  await a.use('save_many', { steps: [{ tool: 'set_photo', args: { person: rosa, page } }, { tool: 'save_person', args: { id: rosa, rev: '$1.rev', notes: 'From parish' , sources: [act] } }, { tool: 'save_person', args: { name: 'Carlo Prova', sex: 'M', living: false, sources: [mem] } }, { tool: 'save_parent', args: { child: kid, parent: '$3', grade: 'probable', why: 'Bea', sources: [act, mem] } }, { tool: 'drop_source', args: { source: act, what: 'parent', id: `${kid}>$3`, why: 'Only Bea said so', rev: '$4.rev' } }] });
+  // None of the valid calls triggered agent_stopped on read_comments.
+  assert.ok(!(await w.counted()).some((e) => e.name === 'agent_stopped' && e.properties.tool === 'read_comments'));
+});
+
+test('concurrent uploads to /api/drop/ succeed without 500s', async (t) => {
+  const w = await start(t), ana = await w.person('ana@example.com'), a = await ana.agent();
+  const at = /https:\/\/[^\s]+/.exec(String(await a.use('upload_link')))[0], raw = Buffer.from(PNG, 'base64');
+  const results = await Promise.all(Array.from({ length: 6 }, () => w.go(new URL(at).pathname, { method: 'PUT', body: raw })));
+  assert.ok(results.every((r) => r.status === 200), results.map((r) => r.status).join(','));
+  const pages = await Promise.all(results.map((r) => r.json()));
+  assert.equal(new Set(pages.map((p) => p.page)).size, 6);
+});

@@ -6,12 +6,13 @@ import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Small, Web } from '@/components/tree';
 import { counted, mem } from '@/lib/browser';
-import { programPath } from '@/lib/i18n';
+import { paths, programPath } from '@/lib/i18n';
 import { inApp as T, lang } from '@/lib/say';
 import { useStore } from '@/lib/store';
 import { Bring } from './chat';
+import { homePage } from './door';
 import { app, t, turn } from './state';
-import { Code, Steps } from './steps';
+import { Code, OnComputer, Steps } from './steps';
 
 const h1 = 'text-[2.6rem] phone:text-[2.2rem]', card = 'block w-full bg-sheet px-4 py-4';
 /** How to get the file out of each program, from their own help pages (read on 29 Dec 2026). */
@@ -32,13 +33,14 @@ function WithFile({ back }: { back: () => void }) {
       <h1 className={h1}>{T('Bring your tree', 'Traé tu árbol', 'Загрузите древо')}</h1>
       <p className="mt-3">{T('Most programs can save a tree as a GEDCOM file. It ends in .ged, or comes inside a .zip.', 'Casi todos los programas guardan el árbol en un archivo GEDCOM. Termina en .ged, o viene en un .zip.', 'Почти любая программа может сохранить древо в файл GEDCOM. Он заканчивается на .ged или лежит внутри .zip.')}</p>
       <p className="mt-5" data-press="choose file"><Bring variant="default" size="big">{T('Choose the file', 'Elegir el archivo', 'Выбрать файл')}</Bring></p>
+      <OnComputer about={T('If your file is on a computer, open this link there with the same Google account:', 'Si tu archivo está en una computadora, abrí este enlace ahí con la misma cuenta de Google:', 'Если ваш файл на компьютере, откройте там эту ссылку под тем же аккаунтом Google:')} />
       <h2 className="mt-9 text-[1.5rem]">{T('Where do I get the file?', '¿De dónde saco el archivo?', 'Где взять файл?')}</h2>
       {FROM().map((x) => <Collapsible key={x.name} className="mt-2"><CollapsibleTrigger data-press="where is my file" className="py-1"><b className="font-semibold">{x.name}</b></CollapsibleTrigger><CollapsibleContent><p>{x.how}</p><p className="mt-1.5"><Web href={x.help}>{T('Their own instructions', 'Sus instrucciones', 'Их инструкция')}</Web> · <Web href={programPath(x.id)[lang === 'es' ? 'es' : 'en']}>{T('Step by step', 'Paso a paso', 'Пошагово (на английском)')}</Web></p></CollapsibleContent></Collapsible>)}
       <Collapsible className="mt-2"><CollapsibleTrigger className="py-1"><b className="font-semibold">{T('Another program', 'Otro programa', 'Другая программа')}</b></CollapsibleTrigger><CollapsibleContent><p>{T('Look for "Export" or "GEDCOM" in its menus.', 'Buscá "Exportar" o "GEDCOM" en sus menús.', 'Поищите в меню «Экспорт» или «GEDCOM».')}</p></CollapsibleContent></Collapsible>
     </>
   );
 }
-function WithAgent({ back }: { back: () => void }) {
+function WithAgent({ back, onFile }: { back: () => void; onFile: () => void }) {
   const here = useStore(app, (x) => (x.s?.agents ?? 0) > 0);
   return (
     <>
@@ -55,6 +57,10 @@ function WithAgent({ back }: { back: () => void }) {
           <h1 className={h1}>{T('Connect your AI', 'Conectá tu IA', 'Подключите ИИ')}</h1>
           <p className="mt-3 text-soft">{T('Choose the one you use. This page notices when it\'s connected.', 'Elegí la que usás. Esta página se da cuenta cuando se conecta.', 'Выберите тот, которым пользуетесь. Эта страница сама заметит подключение.')}</p>
           <Steps />
+          <p className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 border-t pt-4 text-[0.95rem] text-soft">
+            <Button variant="plain" size="sm" onClick={onFile}>{T('Upload a GEDCOM file instead', 'Subir un archivo GEDCOM', 'Загрузить файл GEDCOM')}</Button>
+            <a className="underline underline-offset-[0.2em] hover:text-stamp" href={`${homePage()}#ask`}>{T('Or let us search for you', 'O dejanos buscar por vos', 'Или поручите поиск нам')}</a>
+          </p>
         </>
       )}
     </>
@@ -65,16 +71,20 @@ export function Start() {
   const agents = useStore(app, (x) => x.s?.agents ?? 0), [way, setWay] = useState<'file' | 'agent' | 'ask' | null>(null), at = way ?? (agents ? 'agent' : 'ask');
   const pick = (how: 'file' | 'agent') => { setWay(how); counted('start_chosen', { how }); };
   if (at === 'file') return <WithFile back={() => setWay('ask')} />;
-  if (at === 'agent') return <WithAgent back={() => setWay('ask')} />;
+  if (at === 'agent') return <WithAgent back={() => setWay('ask')} onFile={() => pick('file')} />;
   return (
     <>
       <h1 className={h1}>{t.hi}</h1>
       <p className="mt-3 text-[1.15rem]">{T('Do you already have a family tree?', '¿Ya tenés un árbol familiar?', 'У вас уже есть семейное древо?')}</p>
       <div className="mt-5 grid gap-3">
         <Way title={T('Yes, on Ancestry, MyHeritage or another program', 'Sí, en Ancestry, MyHeritage u otro programa', 'Да, в Ancestry, MyHeritage или другой программе')} onClick={() => pick('file')}>{T('Bring it as a file. You see it right away, and what in it doesn\'t add up.', 'Traelo en un archivo. Lo ves enseguida, con lo que no cierra.', 'Загрузите его файлом. Вы сразу увидите древо и то, что в нём не сходится.')}</Way>
-        <Way title={T('No, I\'m starting now', 'No, empiezo ahora', 'Нет, начинаю сейчас')} onClick={() => pick('agent')}>{T('Connect Claude, ChatGPT or another AI. It asks you who you remember, searches, and writes everything here.', 'Conectá Claude, ChatGPT u otra IA. Te pregunta a quién recordás, busca, y anota todo acá.', 'Подключите Claude, ChatGPT или другой ИИ. Он спросит, кого вы помните, поищет и всё запишет здесь.')}</Way>
+        <Way title={T('No, I\'m starting now', 'No, empiezo ahora', 'Нет, начинаю сейчас')} onClick={() => pick('agent')}>{T('Connect Claude (free plan works), Cursor, Codex or ChatGPT. It asks who you remember, searches, and writes everything here.', 'Conectá Claude (anda con el plan gratis), Cursor, Codex o ChatGPT. Te pregunta a quién recordás, busca, y anota todo acá.', 'Подключите Claude (работает бесплатно), Cursor, Codex или ChatGPT. Он спросит, кого вы помните, поищет и всё запишет здесь.')}</Way>
       </div>
       <Small className="mt-5">{T('You can do both, in any order.', 'Podés hacer las dos cosas, en cualquier orden.', 'Можно сделать и то и другое, в любом порядке.')}</Small>
+      <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-[0.95rem] text-soft">
+        <a data-press="invented family" className="underline underline-offset-[0.2em] hover:text-stamp" href={paths.demo[lang === 'es' ? 'es' : 'en']}>{T('Look at an example tree', 'Mirar un árbol de ejemplo', 'Посмотреть пример древа')}</a>
+        <a className="underline underline-offset-[0.2em] hover:text-stamp" href={`${homePage()}#ask`}>{T('Or let us search for you', 'O dejanos buscar por vos', 'Или поручите поиск нам')}</a>
+      </p>
     </>
   );
 }
@@ -87,7 +97,7 @@ export function Next() {
   return (
     <aside aria-label={T('What comes next', 'Qué sigue', 'Что дальше')} className="flex flex-wrap items-center gap-x-1 gap-y-0 border-b bg-sheet px-[1.15rem] py-1 text-[0.95rem] phone:px-2">
       <b className="px-2 font-semibold">{T('Next:', 'Ahora:', 'Дальше:')}</b>
-      {!agents && <Button variant="plain" className="px-2 py-2" data-press="next connect" onClick={() => app.set({ tab: 'chat' })}>{T('Connect your AI', 'Conectá tu IA', 'Подключите ИИ')}</Button>}
+      {!agents && <Button variant="plain" className="px-2 py-2" data-press="next connect" onClick={() => app.set({ tab: 'chat' })}>{T('Connect your AI', 'Conectá tu IA', 'Подключите ИИ')}<span className="font-normal text-soft phone:hidden"> {T('(find missing parents & check dates)', '(buscar padres y revisar fechas)', '(поиск предков и проверка дат)')}</span></Button>}
       {!shared && <Button variant="plain" className="px-2 py-2" data-press="family" onClick={() => turn('family')}>{t.share}</Button>}
       <Button variant="icon" size="sm" aria-label={t.close} data-press="next close" className="ml-auto" onClick={() => { mem.set('next-closed', true); setClosed(true); }}>×</Button>
     </aside>

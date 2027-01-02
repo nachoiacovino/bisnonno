@@ -15,14 +15,26 @@ export const kindOf = (path: string) => (/png$/i.test(path) ? 'image/png' : /web
 export const isTree = (f: File) => /\.(ged|gedcom|zip|gdz)$/i.test(f.name);
 export const TREES = '.ged,.gedcom,.zip,.gdz', PHOTOS = 'image/png,image/jpeg,image/webp';
 
-/** A picture no bigger than it needs to be. Anything that isn't a picture, or is small already, stays as it was. */
-export async function shrink(file: File, max: number, fine = max > 2000 ? 1_500_000 : 300_000): Promise<Blob> {
-  if (!file.type.startsWith('image/')) return file;
+/** A picture no bigger than it needs to be. Anything that isn't a picture, or is small already, stays as it was. limit: keep lowering quality and size until it fits in this many bytes. */
+export async function shrink(file: File, max: number, fine = max > 2000 ? 1_500_000 : 300_000, limit = 0): Promise<Blob> {
+  const type = file.type || (/\.(?:jpe?g|png|webp|gif)$/i.test(file.name) ? kindOf(file.name) : '');
+  if (!type.startsWith('image/')) return file;
   const picture = await createImageBitmap(file), k = Math.min(1, max / Math.max(picture.width, picture.height));
-  if (k === 1 && file.size < fine) return file;
-  const c = Object.assign(document.createElement('canvas'), { width: Math.round(picture.width * k), height: Math.round(picture.height * k) });
-  c.getContext('2d')?.drawImage(picture, 0, 0, c.width, c.height);
-  return new Promise((ok) => { c.toBlob((b) => ok(b ?? file), 'image/jpeg', 0.86); });
+  if (k === 1 && file.size < fine && (!limit || file.size <= limit)) { picture.close?.(); return file; }
+  const draw = (scale: number, quality: number) => new Promise<Blob>((ok) => {
+    const c = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(picture.width * scale)), height: Math.max(1, Math.round(picture.height * scale)) });
+    c.getContext('2d')?.drawImage(picture, 0, 0, c.width, c.height);
+    c.toBlob((b) => ok(b ?? file), 'image/jpeg', quality);
+  });
+  try {
+    let out = await draw(k, 0.86);
+    if (!limit || out.size <= limit) return out;
+    for (const [scale, quality] of [[k, 0.72], [k, 0.56], [k * 0.75, 0.72], [k * 0.75, 0.54], [k * 0.55, 0.6], [k * 0.4, 0.55]]) {
+      out = await draw(scale, quality);
+      if (out.size <= limit) return out;
+    }
+    return out;
+  } finally { picture.close?.(); }
 }
 
 /** Leaves files in the storage without passing through our server, and gives back their names. null: they have to go inside the message, because they're small or this browser can't get there. */

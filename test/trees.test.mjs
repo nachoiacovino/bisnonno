@@ -262,3 +262,10 @@ test('a new link needs an account, and the ones from before that go on as they w
   await api.remove(mine);
   assert.equal(store.files.size, 0);
 });
+
+test('detailed scans up to 1.8 MB sealed fit in a shared link, and bigger ones are refused', async () => {
+  const api = trees(memory()), { id } = await api.create({ tree: 'abc', gate: W, owner: V }, ME);
+  const ok = await api.picture({ id, gate: W, owner: V, data: 'a'.repeat(1_200_000) });
+  assert.ok(ok.pic);
+  await assert.rejects(api.picture({ id, gate: W, owner: V, data: 'a'.repeat(1_800_001) }), status(400));
+});

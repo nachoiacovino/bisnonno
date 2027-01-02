@@ -18,6 +18,7 @@ test('an agent finds a guide', async (t) => {
   assert.ok(all.topics.some((x) => x.topic === 'handwriting') && all.topics.some((x) => x.topic === 'open-archives') && all.topics.length > 20);
   assert.match(String(await a.use('research_guide', { topic: 'open-archives' })), /loc-sanborn-maps.*compdataservices@ask\.loc\.gov/s);
   assert.match(String(await a.use('research_guide', { topic: 'Poland' })), /Stas Kulesh.*MIT/);
+  assert.match(String(await a.use('research_guide', { topic: 'italy' })), /Antenati|Italy/i);
   assert.match(String(await a.use('research_guide', { topic: 'interview' })), /one to three short questions/);
   await assert.rejects(a.use('research_guide', { topic: 'the moon' }), /There are: interview/);
 });
@@ -33,6 +34,8 @@ test('more guides and a list of towns can be kept apart, and everything works wi
   assert.match(String(await b.use('research_guide', { topic: 'nowhere' })), /one box/);
   const text = String(await b.use('research_guide', { town: 'montefinto' })), found = JSON.parse(text.slice(text.indexOf('[')));
   assert.deepEqual(found, [{ name: 'Montefinto', history: ['1861-today: Montefinto, Nowhere'], its_books: { archive: 'The box' } }]);
+  const withProv = String(await b.use('research_guide', { town: 'Montefinto, Nowhere' }));
+  assert.deepEqual(JSON.parse(withProv.slice(withProv.indexOf('['))), found);
   await assert.rejects(b.use('research_guide', { town: 'Springfield' }), /not here.*Nowhere/);
 });
 

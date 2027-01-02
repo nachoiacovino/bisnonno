@@ -87,7 +87,7 @@ export function AgentTab() {
     <>
       {n > 0 && <Agents key={n} inTab />}
       <h2 className={cn('text-[1.9rem]', n > 0 && 'mt-10')}>{n > 0 ? T('Connect another one', 'Conectar otro', 'Подключить ещё одного') : T('Connect your AI', 'Conectá tu IA', 'Подключите ИИ')}</h2>
-      {!n && <p className="mt-2 text-soft">{T('Claude, ChatGPT, Codex, Cursor and others can research for you and keep this tree up to date, by the same rules.', 'Claude, ChatGPT, Codex, Cursor y otros pueden investigar por vos y mantener este árbol al día, con las mismas reglas.', 'Claude, ChatGPT, Codex, Cursor и другие могут искать за вас и обновлять это древо по тем же правилам.')}</p>}
+      {!n && <p className="mt-2 text-soft">{T('Connect Claude (works on the free plan), Cursor, Codex or ChatGPT. It checks unverified dates, researches missing parents with real sources, translates your tree for relatives, and every change can be undone.', 'Conectá Claude (anda con el plan gratis), Cursor, Codex o ChatGPT. Revisa fechas sin fuente, busca padres que faltan con documentos reales, traduce el árbol para tu familia, y cada cambio se puede deshacer.', 'Подключите Claude (работает бесплатно), Cursor, Codex или ChatGPT. Он проверит неподтверждённые даты, поищет неизвестных родителей по документам, переведёт древо для родных, а любое изменение можно отменить.')}</p>}
       <Steps />
       <Searches />
       {!!chat?.length && <Collapsible className="mt-10"><CollapsibleTrigger className="py-1">{T('Your conversation from before', 'Tu conversación de antes', 'Ваш прежний разговор')}</CollapsibleTrigger><CollapsibleContent><div className="mt-3">{chat.map((m, i) => <Message key={i} m={m} />)}</div></CollapsibleContent></Collapsible>}
