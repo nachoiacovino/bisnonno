@@ -269,3 +269,21 @@ test('detailed scans up to 1.8 MB sealed fit in a shared link, and bigger ones a
   assert.ok(ok.pic);
   await assert.rejects(api.picture({ id, gate: W, owner: V, data: 'a'.repeat(1_800_001) }), status(400));
 });
+
+test('concurrent picture loads batch into a single looks request', async () => {
+  const { sent, store } = setup(), s = await Shared.create(TREE);
+  const urls = ['AAAA', 'BBBB', 'CCCC'].map((x) => `data:image/png;base64,${x}`);
+  const pics = await Promise.all(urls.map((u) => s.addPicture(u)));
+  await s.replace({ title: 'x', data: { people: {}, pictures: pics.map((file) => ({ file, people: [] })) } });
+  const aunt = Shared.from(new URL(s.link('https://x.example/')).hash);
+  const before = sent.length;
+  const got = await Promise.all(pics.map((p) => aunt.picture(p)));
+  assert.deepEqual(got, urls);
+  const lookCalls = sent.slice(before).map((x) => JSON.parse(x));
+  assert.deepEqual(lookCalls.map((x) => x.do), ['looks']);
+  assert.equal(lookCalls[0].pics.length, 3);
+  await assert.rejects(aunt.picture('missing-one'), status(404));
+  const api = trees(store);
+  await assert.rejects(api.looks({ id: s.id, gate: 'g'.repeat(43), pics, direct: true }), status(404));
+  await assert.rejects(api.looks({ id: s.id, gate: aunt.keys.gate, pics: Array(61).fill('a'), direct: true }), status(400));
+});

@@ -19,8 +19,20 @@ import { start } from './start.js';
 import { usage } from './usage.js';
 
 const env = process.env;
+/** pg v8 treats prefer/require/verify-ca as verify-full and logs a warning each cold start; say verify-full explicitly when libpq compat wasn't requested. */
+const dbUrl = (raw = '') => {
+  if (!raw) return raw;
+  try {
+    const u = new URL(raw);
+    if (['prefer', 'require', 'verify-ca'].includes(u.searchParams.get('sslmode') ?? '') && !u.searchParams.has('uselibpqcompat')) {
+      u.searchParams.set('sslmode', 'verify-full');
+      return u.toString();
+    }
+  } catch { /* let pg parse non-URL strings */ }
+  return raw;
+};
 let pool: pg.Pool;
-const open = () => { if (!pool) { pool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 5, idleTimeoutMillis: 5000 }); attachDatabasePool(pool); } return pool; };
+const open = () => { if (!pool) { pool = new pg.Pool({ connectionString: dbUrl(env.DATABASE_URL), max: 5, idleTimeoutMillis: 1000 }); attachDatabasePool(pool); } return pool; };
 const db = {
   query: (text: string, values?: unknown[]) => open().query(text, values),
   async tx(work: (query: (text: string, values?: unknown[]) => Promise<pg.QueryResult>) => Promise<unknown>) {
@@ -45,7 +57,7 @@ const pictures: Store = {
   async get(path) { const b = await blobs.get(path); return b && { text: b.toString('utf8'), tag: '' }; },
   put: (path, text) => blobs.put(path, text, 'text/plain'),
   del: blobs.del,
-  link: (path) => blobs.link(path, { type: 'text/plain' }),
+  link: (path) => blobs.link(path, { type: 'text/plain', steady: true }),
   room: blobs.room,
 };
 

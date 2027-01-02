@@ -10,7 +10,7 @@ import { AllTalk, type Speaker, TalkAbout } from '@/components/tree/talk';
 import { Copy, Sure } from '@/components/windows';
 import { useCounting } from '@/hooks/use-counting';
 import { useExternalSync } from '@/hooks/use-external-sync';
-import { asUrl, bytes, countAs, IN_X, kindOf, leave, mem, pressed, saveAs, shrink, used } from '@/lib/browser';
+import { asUrl, bytes, countAs, kindOf, leave, mem, pressed, saveAs, shrink, used } from '@/lib/browser';
 import { REPO } from '@/lib/config';
 import { paths } from '@/lib/i18n';
 import { unzip } from '@/lib/import.js';
@@ -408,7 +408,7 @@ function Door({ why }: { why?: string }) {
       {why && <p role="alert" className="mt-3 bg-wash px-3.5 py-3">{WHY(why)}</p>}
       {back && <p className="mt-3 bg-ground px-3.5 py-3">{T('The file you opened goes into your account when you come in.', 'El archivo que abriste pasa a tu cuenta cuando entres.', 'Открытый вами файл попадёт в аккаунт, когда вы войдёте.')} <a className="underline underline-offset-[0.2em] hover:text-stamp" href={back}>{T('Go back to it', 'Volver al archivo', 'Вернуться к нему')}</a></p>}
       <GoogleButton />
-      {IN_X.test(navigator.userAgent) && <ForComputer />}
+      <ForComputer />
       <p className="mb-4 flex flex-wrap gap-x-4 gap-y-1">
         <a data-press="invented family" className="underline underline-offset-[0.2em] hover:text-stamp" href={paths.demo[lang === 'es' ? 'es' : 'en']}>{T('See an example tree', 'Ver un árbol de ejemplo', 'Посмотреть пример древа')}</a>
         <a data-press="look without account" className="underline underline-offset-[0.2em] hover:text-stamp" href={PAGES[lang]}>{T('Open a file without an account', 'Abrir un archivo sin cuenta', 'Открыть файл без регистрации')}</a>

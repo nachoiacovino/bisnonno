@@ -786,3 +786,30 @@ test('concurrent uploads to /api/drop/ succeed without 500s', async (t) => {
   const pages = await Promise.all(results.map((r) => r.json()));
   assert.equal(new Set(pages.map((p) => p.page)).size, 6);
 });
+
+test('batch uploads on /api/drop/ commit many scans in one change', async (t) => {
+  const w = await start(t), ana = await w.person('ana@example.com'), bea = await w.person('bea@example.com'), a = await ana.agent(), b = await bea.agent();
+  const at = async (x) => /https:\S+\/api\/drop\/[\w-]{43}/.exec(String(await x.use('upload_link')))[0].slice(w.origin.length);
+  const drop = await at(a), other = await at(b), png = Buffer.from(PNG, 'base64');
+  const { rooms } = await (await w.go(`${drop}?rooms=${png.length},${png.length},${png.length}`)).json();
+  assert.equal(rooms.length, 3);
+  for (const r of rooms) assert.equal((await w.far(r.at, { method: 'PUT', body: png })).status, 200);
+  const names = rooms.map((r) => r.name).join(',');
+  assert.equal((await w.go(`${other}?left=${names}`, { method: 'POST' })).status, 400, 'cannot take another tree\'s files');
+  const before = (await ana.state()).version;
+  const r = await w.go(`${drop}?left=${names}`, { method: 'POST' });
+  assert.equal(r.status, 200);
+  const { pages } = await r.json();
+  assert.deepEqual([pages.length, new Set(pages).size, (await ana.state()).version], [3, 3, before + 1]);
+  assert.equal(w.files.size, 3, 'incoming files are cleaned up');
+  // Invalid file in a batch saves nothing and cleans up incoming files.
+  const badRooms = (await (await w.go(`${drop}?rooms=${png.length},11`)).json()).rooms;
+  await w.far(badRooms[0].at, { method: 'PUT', body: png });
+  await w.far(badRooms[1].at, { method: 'PUT', body: '<svg/>01234' });
+  assert.equal((await w.go(`${drop}?left=${badRooms.map((x) => x.name).join(',')}`, { method: 'POST' })).status, 400);
+  assert.equal(w.files.size, 3);
+  assert.equal((await w.go(`${drop}?rooms=${Array(41).fill(10).join(',')}`)).status, 400);
+  // GET /mcp with a Bearer token returns 405 without touching auth/DB.
+  assert.equal((await w.go('/mcp', { headers: { authorization: 'Bearer not-checked' } })).status, 405);
+  assert.equal((await w.go('/mcp')).status, 401);
+});

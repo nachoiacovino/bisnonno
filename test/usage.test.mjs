@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { GUIDES, PRESSES, SETUP, TABS } from '../lib/counting.js';
+import { GUIDES, PRESSES, SETUP, STOP_WHY, TABS, stopWhy } from '../lib/counting.js';
+import { readTree } from '../lib/import.js';
 import { programOf } from '../lib/programs.js';
 import { EVENTS, agentOf, allowed } from '../lib/server/usage.js';
 import { world } from './world.mjs';
@@ -24,7 +25,7 @@ test('a whole visit is counted, and nothing about the person or the family goes 
   const all = await w.counted(), names = all.map((e) => e.name), of = (n) => all.find((e) => e.name === n)?.properties;
   for (const n of ['signed_up', 'tree_imported', 'tree_not_imported', 'picture_added', 'people_joined', 'family_link_made', 'agent_asked', 'agent_connected', 'agent_worked', 'agent_used', 'agent_stopped']) assert.equal(names.filter((x) => x === n).length, 1, n);
   assert.deepEqual([of('tree_imported').program, of('tree_imported').people, of('tree_imported').country, of('tree_not_imported').why], ['Ancestry', '1-50', 'AR', 'not a tree']);
-  assert.deepEqual([of('agent_connected').agent, of('agent_connected').can, of('agent_used').tool, of('agent_stopped').tool], ['Claude', 'change', 'save_text', 'save_parent']);
+  assert.deepEqual([of('agent_connected').agent, of('agent_connected').can, of('agent_used').tool, of('agent_stopped').tool, of('agent_stopped').why], ['Claude', 'change', 'save_text', 'save_parent', 'missing']);
   const { rows: [{ id }] } = await w.db.query('select id from users'), out = all.map((e) => e.raw).join('\n');
   for (const secret of ['Rosa', 'Prova', 'Antonio', 'Montefinto', '1881-03', 'ana@', 'Ana', 'the-link', 'the-owner', '1.2.3.4', '9.9.9.9', id, a.id]) assert.ok(!out.includes(secret), secret);
   // One person is one number, always the same and only ours to work out.
@@ -67,8 +68,26 @@ test('a page can only say what is on the list', async (t) => {
 test('every answer is one of a few fixed words', () => {
   for (const [name, { pages, ...answers }] of Object.entries(EVENTS)) for (const [k, list] of Object.entries(answers)) { assert.ok(Array.isArray(list) && list.length && list.every((x) => typeof x === 'string' && x.length < 30), `${name} ${k}`); assert.equal(allowed(name, { [k]: 'Rosa' }), null); }
   assert.deepEqual([allowed('door_opened'), allowed('door_opened', { email: 'ana@example.com' })], [{}, null]);
-  assert.deepEqual([agentOf('claude-code'), agentOf('Rosa\'s robot'), agentOf(undefined)], ['Claude', 'another', 'another']);
-  assert.deepEqual(['FTM Family Tree Maker for Windows', 'MYHERITAGE MyHeritage Family Tree Builder', 'Geni.com', 'Rosa Prova', ' '].map(programOf), ['Family Tree Maker', 'MyHeritage', 'Geni', 'another', 'none']);
+  assert.deepEqual([agentOf('claude-code'), agentOf('openai-codex'), agentOf('OpenAI MCP'), agentOf('Visual Studio Code'), agentOf('cursor-vscode'), agentOf('vscode-copilot'), agentOf('OpenClaw'), agentOf('Antigravity'), agentOf('mcp-remote'), agentOf('Rosa\'s robot'), agentOf(undefined)], ['Claude', 'Codex', 'ChatGPT', 'VS Code', 'Cursor', 'Copilot', 'OpenClaw', 'Antigravity', 'mcp-remote', 'another', 'another']);
+  assert.deepEqual(['FTM Family Tree Maker for Windows', 'MYHERITAGE MyHeritage Family Tree Builder', 'FTB', 'Geni.com', 'Reunion 14', 'Chronoplex Software', 'Family Echo', 'GenoPro', 'Rosa Prova', ' '].map(programOf), ['Family Tree Maker', 'MyHeritage', 'MyHeritage', 'Geni', 'Reunion', 'MyFamilyTree', 'Family Echo', 'GenoPro', 'another', 'none']);
+  for (const [msg, why] of [
+    ['birth.sources is missing: Ids of the sources.', 'schema'],
+    ['Somebody changed Rosa since you read it.', 'rev'],
+    ['Step 3 (save_person): The birth of Rosa has no source.', 'source'],
+    ['Step 2 (save_event): None of those sources says 1899.', 'year'],
+    ['Rosa Prova already exists as p1.', 'duplicate'],
+    ['That death is before the birth.', 'dates'],
+    ['Luna is living, so only the name and sex go in.', 'living'],
+    ['The person already proved this link.', 'proven'],
+    ['Too many in an hour. Try again later.', 'limit'],
+    ['There is no person p999.', 'missing'],
+    ['Something unexpected happened.', 'other'],
+  ]) { assert.ok(STOP_WHY.includes(why)); assert.equal(stopWhy(msg), why, msg); }
+});
+
+test('GEDCOM program detection checks HEAD.SOUR.CORP as well', async () => {
+  const { report } = await readTree(Buffer.from('0 HEAD\n1 SOUR MFT\n2 CORP Chronoplex Software\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Rosa /Prova/\n0 TRLR\n'), 'a.ged');
+  assert.equal(report.program, 'MyFamilyTree');
 });
 
 test('every button that counts has a name on the list, and nothing on the list is missing from the page', () => {

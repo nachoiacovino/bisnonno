@@ -262,3 +262,22 @@ test('a tree that was open before signing in arrives as it was: who it starts fr
   assert.equal((await ana.post('import', { file, name: 'a.ged', replace: true, root: '__proto__', did: 'x' })).status, 200);
   assert.equal(Object.keys((await ana.state()).family.people).length, 5);
 });
+
+test('an empty tree can start right away with your name and parents, and be undone', async (t) => {
+  const w = await start(t), ana = await w.person('ana@example.com');
+  assert.equal((await ana.post('begin', { me: '   ' })).status, 400);
+  // Same name as parent (e.g. Junior/Senior) works cleanly too.
+  assert.equal((await ana.post('begin', { me: 'Juan Prova', sex: 'M', mother: 'Rosa Bianchi', motherLiving: true, father: 'Juan Prova', fatherLiving: false })).status, 200);
+  const { family } = await ana.state();
+  assert.equal(Object.keys(family.people).length, 3);
+  const self = family.people[family.root];
+  assert.deepEqual([self.name, self.sex, self.living], ['Juan Prova', 'M', true]);
+  assert.equal(family.links.length, 2);
+  const parents = family.links.map((l) => [family.people[l.parent].name, family.people[l.parent].sex, family.people[l.parent].living, l.said]);
+  assert.deepEqual(parents, [['Rosa Bianchi', 'F', true, 'family'], ['Juan Prova', 'M', false, 'family']]);
+  assert.equal((await ana.post('begin', { me: 'Another' })).status, 400, 'cannot overwrite a non-empty tree');
+  const { changes } = (await ana.get('changes')).body;
+  assert.deepEqual([changes.length, changes[0].what, changes[0].can], [1, 'begin', true]);
+  assert.equal((await ana.post('undo', { id: changes[0].id })).status, 200);
+  assert.equal(Object.keys((await ana.state()).family.people).length, 0);
+});

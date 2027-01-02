@@ -158,6 +158,15 @@ export function trees(store: Store, pics: Store = store, wrote?: (id: string, ow
       if (!m.pics?.includes(pic)) throw new No(404, 'There is no picture here');
       return give(picture(id, pic), b, 'picture');
     },
+    /** Signed addresses for many pictures at once, so opening an album doesn't make one request per photo. */
+    async looks(b: Record<string, unknown>) {
+      const { id, m } = await meta(b.id, b.gate ?? null);
+      if (!Array.isArray(b.pics) || !b.pics.length || b.pics.length > 60) throw new No(400, 'Wrong picture');
+      const wanted = [...new Set(b.pics.map((p) => text(p, 32, 'picture')))], have = new Set(m.pics);
+      if (b.direct !== true || !pics.link) return {};
+      const link = pics.link;
+      return { at: Object.fromEntries(await Promise.all(wanted.filter((p) => have.has(p)).map(async (p) => [p, await link(picture(id, p))]))) };
+    },
     async remove(b: Record<string, unknown>) {
       const { id, m } = await meta(b.id, b.gate ?? null);
       owns(b.owner, m);

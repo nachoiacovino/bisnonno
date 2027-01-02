@@ -1,6 +1,6 @@
 'use client';
 
-// At the door, for whoever came from X on their phone and is still inside its browser: the link by email, to come in on their computer, where the file with their tree and their AI mostly are.
+// At the door, on a phone (handheld:block): the link by email, to come in on their computer, where the file with their tree and their AI mostly are.
 // The website's home page has the same. lib/server/start.js sends the email.
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
