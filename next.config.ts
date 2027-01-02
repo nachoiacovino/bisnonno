@@ -6,6 +6,8 @@ const landing = process.env.LANDING_URL?.replace(/\/$/, '');
 
 export default {
   devIndicators: false,
+  // Which version this is, so a page that was left open can tell that there's a newer one.
+  env: { NEXT_PUBLIC_BUILD: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? '' },
   serverExternalPackages: ['pg'],
   // An address works with a / at the end and without it, and none sends anywhere else: a program that posts to /mcp doesn't always follow.
   // Each page says which of the two is its own (canonical), for those who search.

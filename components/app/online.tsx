@@ -54,6 +54,16 @@ const ours = createStore<{ notes: Note[]; read: string; door: boolean; why?: str
 let family: Shared | null = null, sharing = false, version = 0, empty = false, came = false;
 
 const often = pace();
+/** A page left open goes on with the code it started with. With a newer one out, it opens again when nobody is using it and nothing would be lost. */
+function renew(build?: string) {
+  const mine = process.env.NEXT_PUBLIC_BUILD;
+  if (!build || !mine || build === mine || !often.quiet() || sharing || app.get().s?.busy || document.querySelector('[role=dialog], dialog[open]')) return false;
+  if ([...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type=hidden], [type=checkbox], [type=radio]), textarea')].some((x) => x.value)) return false;
+  // Once for each one, in case it still gets the old page.
+  try { if (sessionStorage.getItem('bisnonno-build') === build) return false; sessionStorage.setItem('bisnonno-build', build); } catch { return false; }
+  location.reload();
+  return true;
+}
 /** An agent works far away and nobody tells this page, so it looks for itself. */
 async function look() {
   const s = app.get().s;
@@ -62,7 +72,8 @@ async function look() {
   try {
     const r = await fetch(at('/api/live'));
     if (!r.ok) return;
-    const j = (await r.json()) as { version: number; agents: number };
+    const j = (await r.json()) as { version: number; agents: number; build?: string };
+    if (renew(j.build)) return;
     if (j.version <= version && j.agents === s.agents) return;
     version = Math.max(version, j.version); often.stir();
     await heard({ type: 'tree' } satisfies Heard);
@@ -409,9 +420,9 @@ async function begin() {
   await expect();
   await start(host);
   await arrive(landed);
-  document.addEventListener('visibilitychange', () => { often.stir(); void look(); if (!document.hidden && family) void told().then((notes) => ours.set({ notes }), () => {}); });
-  addEventListener('focus', () => { often.stir(); void look(); });
-  for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { often.stir(); }, { passive: true });
+  document.addEventListener('visibilitychange', () => { often.touch(); void look(); if (!document.hidden && family) void told().then((notes) => ours.set({ notes }), () => {}); });
+  addEventListener('focus', () => { often.touch(); void look(); });
+  for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(e, () => { often.touch(); }, { passive: true });
   // Now and then, only while somebody is looking, and an agent is connected or about to be, or we may be adding something.
   // Somebody starting out is waiting to see their agent arrive.
   setInterval(() => { const { s, tab } = app.get(); if ((empty || s?.agents || s?.account.research?.on || tab === 'chat') && often.due(empty ? 4000 : 20_000)) void look(); }, 4000);
