@@ -27,7 +27,10 @@ test('it waits for an answer once it is sent, and its words stay as they went ou
   t.sentTask(id, true);
   assert.match(t.data.tasks[0].sent, /^\d{4}-\d\d-\d\d$/);
   assert.throws(() => t.changeTask(id, { message: 'x' }), /already sent/);
-  assert.throws(() => t.sentTask(look.id, true), /can be sent/);
+  t.sentTask(look.id, true);
+  assert.match(t.data.tasks[1].sent, /^\d{4}-\d\d-\d\d$/);
+  t.sentTask(look.id, false);
+  assert.equal(t.data.tasks[1].sent, undefined);
   t.sentTask(id, false);
   assert.equal(t.data.tasks[0].sent, undefined);
 });

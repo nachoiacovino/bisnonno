@@ -46,7 +46,7 @@ function Buttons({ x, ready }: { x: Task; ready: boolean }) {
       {ready && <span data-press="copy letter"><CopyButton value={x.message ?? ''}>{letter ? T('Copy the text', 'Copiar el texto', 'Скопировать текст') : undefined}</CopyButton></span>}
       {ready && <Button variant="plain" data-press="i sent it" onClick={() => set(x, { sent: true })}>{T('I sent it', 'Ya lo envié', 'Отправлено')}</Button>}
       {(!ready || !letter) && <Button variant="plain" data-press="task done" onClick={() => set(x, { done: !x.done })}>{finish}</Button>}
-      {x.sent && !x.done && <Button variant="plain" onClick={() => set(x, { sent: false })}>{T('I didn\'t send it', 'No lo envié', 'Я не отправлял')}</Button>}
+      {x.sent && !x.done && <Button variant="plain" onClick={() => set(x, { sent: false })}>{x.message ? T('I didn\'t send it', 'No lo envié', 'Я не отправлял') : T('Back to list', 'Volver a pendientes', 'Вернуть в список')}</Button>}
     </div>
   );
 }
@@ -67,7 +67,7 @@ export function Request({ x }: { x: Task }) {
       {ready && blank(x) && <p className="mb-2">{T('Fill in what\'s in [brackets] before you send it.', 'Completá lo que está entre [corchetes] antes de enviarlo.', 'Перед отправкой заполните то, что в [скобках].')}</p>}
       {x.translation && <Collapsible className="mb-2"><CollapsibleTrigger className="py-1">{t.show}</CollapsibleTrigger><CollapsibleContent><Lines>{x.translation}</Lines></CollapsibleContent></Collapsible>}
       {letter && x.to && x.found && <Small className="mb-3">{T('Where the address comes from', 'De dónde sale la dirección', 'Откуда адрес')}: <Rich text={x.found} /></Small>}
-      {!x.done && x.kind === 'open' && <Small className="mb-2">{t.back}</Small>}
+      {!x.done && !x.sent && x.kind === 'open' && <Small className="mb-2">{t.back}</Small>}
       <Buttons x={x} ready={ready} />
       {ready && letter && host.online && (
         <Collapsible className="mt-2"><CollapsibleTrigger data-press="let ai send it" className="py-1">{T('Let your AI send it', 'Que lo envíe tu IA', 'Пусть отправит ваш ИИ')}</CollapsibleTrigger><CollapsibleContent>

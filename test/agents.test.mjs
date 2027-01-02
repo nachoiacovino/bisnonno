@@ -553,9 +553,16 @@ test('putting right what was wrong', async (t) => {
   // What the person proved is only doubted.
   await no(a.use('doubt_proven', { child: rosa, parent: father, why: 'x' }), /does not exist/);
   await a.use('save_parent', { child: rosa, parent: father, grade: 'probable', why: 'The act', sources: [act] });
+  await a.use('propose_proven', { child: rosa, parent: father, why: 'Ready' });
+  assert.equal((await a.see('check_tree')).waiting_for_the_person[0].what, 'ready to be proven');
+  await a.use('propose_proven', { child: rosa, parent: father, clear: true });
+  assert.equal((await ana.state()).family.links[0].proposed, undefined);
   await ana.post('check', { child: rosa, parent: father, ok: true });
   await a.use('doubt_proven', { child: rosa, parent: father, why: 'Another act names Nicola' });
   assert.deepEqual([(await ana.state()).family.links[0].grade, (await a.see('check_tree')).waiting_for_the_person[0].what], ['proven', 'doubted']);
+  await a.use('doubt_proven', { child: rosa, parent: father, clear: true });
+  assert.deepEqual([(await ana.state()).family.links[0].grade, (await ana.state()).family.links[0].doubted], ['proven', undefined]);
+  await a.use('doubt_proven', { child: rosa, parent: father, why: 'Another act names Nicola' });
   await ana.post('check', { child: rosa, parent: father, ok: false });
   assert.equal((await ana.state()).family.links[0].doubted, undefined);
   // Stories in the order somebody chose.
