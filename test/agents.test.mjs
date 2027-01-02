@@ -134,7 +134,7 @@ test('a whole round, and the page shows it', async (t) => {
   assert.deepEqual([p.birth.date, p.birth.sources, s.family.places[p.birth.at].name], ['1881-03-12', [act], 'Montefinto']);
   assert.deepEqual([s.family.links[0].grade, s.family.links[0].proposed.by, s.family.stories[0].title, s.family.sources[act].by, s.log[0].control], ['probable', 'Tester', 'Bread', 'Tester', 'Found Nicola Finto, 1890']);
   assert.equal(s.agents, 1);
-  assert.equal((await a.use('look_at_page', { page })).content[1].data, PNG);
+  assert.equal((await a.use('look_at_page', { page, here: true })).content[1].data, PNG);
   // Only Ana can say it's proven, and then no agent can touch it.
   await ana.post('check', { child: rosa, parent: father, ok: true });
   assert.equal((await ana.state()).family.links[0].proposed, undefined);
@@ -266,13 +266,29 @@ test('a file goes straight to the storage, and only the one it was meant for tak
 test('an agent sees a scan at the size it can see, with the way to the whole one', async (t) => {
   const { default: sharp } = await import('sharp'), { randomBytes } = await import('node:crypto');
   const w = await start(t), ana = await w.person('ana@example.com'), a = await ana.agent(), big = await sharp(randomBytes(1000 * 700 * 3), { raw: { width: 1000, height: 700, channels: 3 } }).resize(2400, 1680).jpeg({ quality: 90 }).toBuffer();
-  const { page } = (await ana.post('page', { file: big.toString('base64') })).body, said = await a.use('look_at_page', { page }), [, shown] = said.content, seen = Buffer.from(shown.data, 'base64'), { width, height, format } = await sharp(seen).metadata();
+  const { page } = (await ana.post('page', { file: big.toString('base64') })).body, said = await a.use('look_at_page', { page, here: true }), [, shown] = said.content, seen = Buffer.from(shown.data, 'base64'), { width, height, format } = await sharp(seen).metadata();
   assert.deepEqual([width, height, format, shown.mimeType], [1568, 1098, 'webp', 'image/webp']);
   assert.ok(seen.length < big.length * 0.8);
   assert.match(String(said), /2400 × 1680/);
   assert.ok(Buffer.from(await (await w.far(fileAt(said))).arrayBuffer()).equals(big));
-  const only = await a.use('look_at_page', { page, link: true });
-  assert.equal(only.content.length, 1); assert.ok(fileAt(only));
+  // Without asking, no picture goes in the answer: it's fetched from the storage. link is how it was asked for before.
+  for (const how of [{}, { link: true }]) {
+    const only = await a.use('look_at_page', { page, ...how });
+    assert.deepEqual(only.content.map((x) => x.type), ['text']); assert.ok(JSON.stringify(only).length < 2000);
+    assert.ok(Buffer.from(await (await w.far(fileAt(only))).arrayBuffer()).equals(big));
+  }
+  assert.match(String(await a.use('look_at_page', { page })), /here: true/);
+});
+
+test('a picture on the web is kept, and comes as an address or in the answer', async (t) => {
+  const w = await start(t), ana = await w.person('ana@example.com'), a = await ana.agent(), url = 'https://archive.example/act.png', png = Buffer.from(PNG, 'base64');
+  w.net.set(url, png);
+  const kept = await a.use('open_page', { url }), page = /Kept as page (\S+)\./.exec(String(kept))[1];
+  assert.ok(kept.content.every((x) => x.type === 'text'));
+  assert.ok(Buffer.from(await (await w.far(fileAt(kept))).arrayBuffer()).equals(png));
+  assert.ok((await a.see('list', { what: 'loose_pages' })).loose_pages.some((x) => x.page === page));
+  assert.equal((await a.use('open_page', { url, here: true })).content.at(-1).data, PNG);
+  idIn(await a.use('add_source', { kind: 'record', title: 'Birth of Nico Finto', says: 'Nico', url, page }));
 });
 
 test('only reading, and only the family\'s page when the person said so', async (t) => {

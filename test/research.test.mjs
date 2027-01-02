@@ -159,6 +159,10 @@ test('what our agent can\'t do, and undoing what it did', async (t) => {
   const a = await w.ours(ana.id), names = (await a.rpc('tools/list')).body.result.tools.map((x) => x.name);
   for (const x of ['read_comments', 'answer_comment', 'update_family_page', 'bring_family_page']) { assert.ok(!names.includes(x), x); assert.notEqual((await a.rpc('tools/call', { name: x, arguments: {} })).status, 200, x); }
   await a.use('save_many', { steps: [{ tool: 'add_source', args: { kind: 'memory', title: 'Ana', says: 'Rosa, daughter of Antonio', told_by: 'Ana' } }, { tool: 'save_person', args: { name: 'Rosa Prova', sex: 'F', living: false, sources: ['$1'] } }, { tool: 'save_person', args: { name: 'Antonio Prova', sex: 'M', living: false, sources: ['$1'] } }, { tool: 'save_parent', args: { child: '$2', parent: '$3', grade: 'probable', why: 'Ana says so', sources: ['$1'] } }] });
+  // Its addresses go through the server, so it gets the small picture unless it asks for the address.
+  const { page } = (await ana.post('page', { file: PNG })).body;
+  const kinds = async (how) => (await a.rpc('tools/call', { name: 'look_at_page', arguments: { page, ...how } })).body.result.content.map((x) => x.type);
+  assert.deepEqual([await kinds({}), await kinds({ link: true })], [['text', 'image'], ['text']]);
   const [l] = (await ana.state()).family.links;
   for (const x of ['confirm_proven', 'take_back_proven']) await no(a.use(x, { child: l.child, parent: l.parent, said: 'I read it', agreed: true }), /Settings/);
   assert.equal((await ana.state()).family.links[0].grade, 'probable');
